@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Rebench Improvement Hub</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <noscript>
+    <div style="position:fixed;top:0;left:0;right:0;background:#F45B69;color:white;padding:20px;text-align:center;z-index:9999;">
+      JavaScript is required to stream live dmux updates.
+    </div>
+  </noscript>
+
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+  </div>
+
+  <div class="app-window">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-toolbar">
+        <span class="sidebar-title">Runs</span>
+        <div style="display:flex; gap:8px;">
+          <button class="mac-icon-btn" id="refreshRuns" title="Refresh">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.92-10.28l3.08 2.71"/></svg>
+          </button>
+          <button class="mac-icon-btn" id="openLaunchModalBtn" title="New Run">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
+        </div>
+      </div>
+      <div class="run-list" id="runList"></div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <div class="main-toolbar">
+        <div class="toolbar-left">
+          <h1 class="toolbar-title" id="runTitle">Select a Run</h1>
+          <span class="toolbar-subtitle" id="runMeta"></span>
+        </div>
+        <div class="status-indicator" id="globalStatus">
+          <span class="status-dot" id="globalStatusDot"></span>
+          <span id="globalStatusText">Connecting...</span>
+        </div>
+      </div>
+
+      <div class="content-scroll">
+        <div id="emptyState" class="empty-state">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          <p>No run selected.</p>
+        </div>
+
+        <div id="runDetail" class="detail-grid hidden">
+          
+          <!-- Hero Panel -->
+          <div class="glass-panel">
+            <div class="metrics-row" id="summaryGrid"></div>
+            <div class="artifact-row" id="artifactTrail"></div>
+          </div>
+
+          <div class="two-col">
+            <!-- Left Column -->
+            <div style="display:flex; flex-direction:column; gap:24px;">
+              <!-- Terminal -->
+              <div class="terminal-panel">
+                <div class="terminal-header">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                  <span>Live dmux Stream</span>
+                  <span id="streamStatusText" style="margin-left:auto; color:var(--text-tertiary);"></span>
+                </div>
+                <pre class="terminal-content" id="dmuxStream">Waiting for stream...</pre>
+              </div>
+
+              <!-- Focus Buckets -->
+              <div class="glass-panel">
+                <div class="panel-header">
+                  <span class="panel-title">Council Focus</span>
+                </div>
+                <div class="mac-list" id="focusBuckets"></div>
+              </div>
+            </div>
+
+            <!-- Right Column -->
+            <div style="display:flex; flex-direction:column; gap:24px;">
+              <!-- Agent Output Parity -->
+              <div class="glass-panel">
+                <div class="panel-header">
+                  <span class="panel-title">Agent Output Parity</span>
+                </div>
+                <div class="mac-list" id="agentOutput"></div>
+              </div>
+
+              <!-- Candidate Packets -->
+              <div class="glass-panel">
+                <div class="panel-header">
+                  <span class="panel-title">Candidate Packets</span>
+                </div>
+                <div class="mac-list" id="packetPreview"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- macOS Sheet Modal -->
+  <div class="mac-sheet-overlay" id="launchModal">
+    <div class="mac-sheet" id="launchSheet">
+      <div class="sheet-header">
+        <h3>Launch Improvement Harness</h3>
+      </div>
+      <form id="launchForm">
+        <div class="mac-form-group">
+          <label>Run ID</label>
+          <input type="text" class="mac-input" id="runIdInput" name="run_id" required>
+        </div>
+        <div class="mac-form-group">
+          <label>Model</label>
+          <input type="text" class="mac-input" name="model" value="o3-mini" required>
+        </div>
+        <div class="mac-form-group">
+          <label>Workers</label>
+          <input type="number" class="mac-input" name="workers" value="8" min="1" max="64" required>
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="mac-btn" id="cancelLaunchBtn">Cancel</button>
+          <button type="submit" class="mac-btn mac-btn-primary" id="submitLaunchBtn">Start Run</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Templates -->
+  <template id="runRowTemplate">
+    <button class="run-row" type="button">
+      <div class="provider-badge"></div>
+      <div class="run-info">
+        <span class="run-id"></span>
+        <span class="run-subtitle"></span>
+      </div>
+      <span class="run-pill"></span>
+    </button>
+  </template>
+
+  <template id="bucketTemplate">
+    <div class="mac-list-item">
+      <div class="item-header">
+        <span class="item-title"></span>
+        <span class="item-badge"></span>
+      </div>
+      <p class="item-desc"></p>
+      <ul class="item-sublist"></ul>
+    </div>
+  </template>
+
+  <template id="packetTemplate">
+    <div class="mac-list-item">
+      <div class="item-header">
+        <span class="item-title"></span>
+        <div style="display:flex; gap:6px;">
+          <span class="item-badge priority-badge"></span>
+          <span class="item-badge domain-badge"></span>
+        </div>
+      </div>
+      <p class="item-desc secondary-line" style="font-family:var(--font-mono);"></p>
+    </div>
+  </template>
+
+  <template id="tweakTemplate">
+    <div class="mac-list-item">
+      <div class="item-header">
+        <span class="item-title"></span>
+        <span class="item-badge tweak-priority"></span>
+      </div>
+      <div class="tweak-grid">
+        <span class="tweak-label">Scope</span><span class="tweak-val tweak-scope"></span>
+        <span class="tweak-label">Accept</span><span class="tweak-val tweak-acceptance"></span>
+        <span class="tweak-label">Effect</span><span class="tweak-val tweak-effect"></span>
+        <span class="tweak-label">Refs</span><span class="tweak-val tweak-evidence"></span>
+      </div>
+      <div class="tweak-warning hidden">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span class="warning-text"></span>
+      </div>
+    </div>
+  </template>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

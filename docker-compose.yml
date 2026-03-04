@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  rebench-studio:
+    build: .
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./results:/app/results
+      # Mount the user's agent codebase here
+      - ./my-agent-code:/app/target
+    environment:
+      - USE_DMUX=true
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - TARGET_CODEBASE=/app/target
+    restart: unless-stopped
