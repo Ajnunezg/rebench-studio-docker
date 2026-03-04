@@ -1,220 +1,153 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <!-- Complex Background Gradients -->
+    <!-- Background Gradient -->
     <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#05070a" />
-      <stop offset="50%" stop-color="#0a0f18" />
-      <stop offset="100%" stop-color="#0f1624" />
+      <stop offset="0%" stop-color="#080B12" />
+      <stop offset="100%" stop-color="#0E1420" />
     </linearGradient>
 
-    <!-- Metallic/Glass Textures -->
-    <linearGradient id="metal-edge" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.8" />
-      <stop offset="20%" stop-color="#ffffff" stop-opacity="0.1" />
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.4" />
-      <stop offset="80%" stop-color="#ffffff" stop-opacity="0.0" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.6" />
+    <!-- Metallic Frame Gradient (Dark/Sleek) -->
+    <linearGradient id="frame-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a2d34" />
+      <stop offset="50%" stop-color="#15171e" />
+      <stop offset="100%" stop-color="#0a0c10" />
     </linearGradient>
 
-    <!-- Wood/Carbon Fiber Grain Pattern (Subtle) -->
-    <pattern id="carbon-pattern" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M 0,10 L 10,0 L 20,10 L 10,20 Z" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-opacity="0.05" />
-      <path d="M 10,10 L 20,0 L 30,10 L 20,20 Z" fill="none" stroke="#000000" stroke-width="0.5" stroke-opacity="0.1" />
+    <!-- Metallic Frame Highlights -->
+    <linearGradient id="frame-highlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- The Diamond Grid Pattern for the Bench Surface -->
+    <pattern id="diamond-mesh" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <!-- Base cutout hole -->
+      <rect x="2" y="2" width="20" height="20" rx="4" fill="#080b12" opacity="0.8" />
+      <!-- Mesh structure (The actual metal part) -->
+      <path d="M 0 0 L 24 0 L 24 24 L 0 24 Z M 2 2 L 2 22 L 22 22 L 22 2 Z" fill="#111520" />
+      <!-- Inner shadow for depth inside the holes -->
+      <rect x="2" y="2" width="20" height="4" fill="#000000" opacity="0.6" />
+      <rect x="2" y="2" width="4" height="20" fill="#000000" opacity="0.6" />
     </pattern>
 
-    <!-- Core Brand Gradients -->
-    <linearGradient id="grad-accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ff7b89" />
-      <stop offset="40%" stop-color="#f45b69" />
-      <stop offset="100%" stop-color="#c23b47" />
+    <!-- Glowing Grid Overlays (The brand colors bleeding through the mesh) -->
+    <linearGradient id="mesh-glow-left" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f45b69" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#f45b69" stop-opacity="0.0"/>
+    </linearGradient>
+    
+    <linearGradient id="mesh-glow-center" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8080ff" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#8080ff" stop-opacity="0.0"/>
     </linearGradient>
 
-    <linearGradient id="grad-purple" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#a0a0ff" />
-      <stop offset="50%" stop-color="#8080ff" />
-      <stop offset="100%" stop-color="#5050d0" />
+    <linearGradient id="mesh-glow-right" x1="100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#028090" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#028090" stop-opacity="0.0"/>
     </linearGradient>
 
-    <linearGradient id="grad-teal" x1="100%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#04a0b0" />
-      <stop offset="60%" stop-color="#028090" />
-      <stop offset="100%" stop-color="#015060" />
-    </linearGradient>
-
-    <linearGradient id="bench-top" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#f45b69" />
-      <stop offset="30%" stop-color="#b06cf4" />
-      <stop offset="70%" stop-color="#4178c9" />
-      <stop offset="100%" stop-color="#028090" />
-    </linearGradient>
-
-    <!-- Advanced Glows & Shadows -->
-    <filter id="glow-ambient" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="60" result="blur" />
+    <!-- Filters -->
+    <filter id="ambient-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="80" result="blur" />
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
 
-    <filter id="neon-tube" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="8" result="blur1" />
-      <feGaussianBlur stdDeviation="16" result="blur2" />
-      <feMerge>
-        <feMergeNode in="blur2" />
-        <feMergeNode in="blur1" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
+    <filter id="drop-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="30" stdDeviation="20" flood-color="#000000" flood-opacity="0.8"/>
     </filter>
 
-    <filter id="heavy-shadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="30" stdDeviation="25" flood-color="#000000" flood-opacity="0.8"/>
-      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000000" flood-opacity="0.6"/>
+    <filter id="mesh-bevel" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="1" flood-color="#ffffff" flood-opacity="0.2"/>
     </filter>
-
-    <filter id="inner-shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feOffset dx="0" dy="8"/>
-      <feGaussianBlur stdDeviation="6" result="offset-blur"/>
-      <feComposite operator="out" in="SourceGraphic" in2="offset-blur" result="inverse"/>
-      <feFlood flood-color="black" flood-opacity="0.7" result="color"/>
-      <feComposite operator="in" in="color" in2="inverse" result="shadow"/>
-      <feComposite operator="over" in="shadow" in2="SourceGraphic"/>
-    </filter>
-
-    <!-- Tech Grid Background -->
-    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#ffffff" stroke-width="1" stroke-opacity="0.03" />
-    </pattern>
-    <pattern id="dot-grid" width="80" height="80" patternUnits="userSpaceOnUse">
-      <circle cx="40" cy="40" r="1.5" fill="#ffffff" opacity="0.08" />
-    </pattern>
   </defs>
 
-  <!-- Base Canvas & Texture -->
+  <!-- Background -->
   <rect width="1024" height="1024" rx="225" fill="url(#bg-grad)" />
-  <rect width="1024" height="1024" rx="225" fill="url(#grid)" />
-  <rect width="1024" height="1024" rx="225" fill="url(#dot-grid)" />
 
-  <!-- Massive Cinematic Lighting Orbs -->
-  <circle cx="200" cy="300" r="350" fill="#f45b69" opacity="0.18" filter="url(#glow-ambient)" />
-  <circle cx="824" cy="700" r="400" fill="#028090" opacity="0.18" filter="url(#glow-ambient)" />
-  <circle cx="512" cy="512" r="300" fill="#8080ff" opacity="0.15" filter="url(#glow-ambient)" />
+  <!-- Ambient Backlights -->
+  <circle cx="250" cy="400" r="300" fill="#f45b69" opacity="0.15" filter="url(#ambient-glow)" />
+  <circle cx="774" cy="400" r="300" fill="#028090" opacity="0.15" filter="url(#ambient-glow)" />
+  <circle cx="512" cy="700" r="350" fill="#8080ff" opacity="0.15" filter="url(#ambient-glow)" />
 
-  <!-- Abstract Horizon / Data Streams -->
-  <g opacity="0.4">
-    <path d="M 0 650 Q 250 600 512 650 T 1024 600" fill="none" stroke="#8080ff" stroke-width="2" opacity="0.3" filter="url(#neon-tube)" />
-    <path d="M 0 680 Q 300 720 512 680 T 1024 720" fill="none" stroke="#028090" stroke-width="1" opacity="0.2" />
-    <path d="M 0 620 Q 200 580 512 620 T 1024 580" fill="none" stroke="#f45b69" stroke-width="1.5" opacity="0.2" />
-  </g>
-
-  <!-- THE BENCH ASSEMBLY -->
-  <g filter="url(#heavy-shadow)" transform="translate(0, -10)">
+  <!-- THE PARK BENCH -->
+  <g filter="url(#drop-shadow)" transform="translate(0, 40)">
     
-    <!-- LEFT LEG (A-Frame Structure) -->
-    <g>
-      <!-- Outer Metal Casing -->
-      <path d="M 440 380 L 220 780 L 270 780 L 480 380 Z" fill="url(#grad-accent)" />
-      <!-- Carbon Fiber Core -->
-      <path d="M 444 384 L 228 776 L 262 776 L 472 384 Z" fill="#111" />
-      <path d="M 444 384 L 228 776 L 262 776 L 472 384 Z" fill="url(#carbon-pattern)" />
-      <!-- Neon Core Wire -->
-      <line x1="458" y1="390" x2="245" y2="770" stroke="#ffb3ba" stroke-width="6" stroke-linecap="round" filter="url(#neon-tube)" />
-      <!-- Bevel Highlights -->
-      <path d="M 440 380 L 220 780 L 225 780 L 445 380 Z" fill="url(#metal-edge)" />
+    <!-- LEFT CAST IRON ARMREST & LEG -->
+    <g transform="translate(140, 250)">
+      <!-- Backrest curve -->
+      <path d="M 60 0 C 30 0, 0 50, 0 150 C 0 250, 20 300, 20 400 L 60 400 C 50 300, 40 250, 40 150 C 40 70, 60 40, 80 40 Z" fill="url(#frame-grad)" />
+      <path d="M 60 0 C 30 0, 0 50, 0 150 C 0 250, 20 300, 20 400 L 60 400 C 50 300, 40 250, 40 150 C 40 70, 60 40, 80 40 Z" fill="url(#frame-highlight)" />
+      
+      <!-- Armrest loop -->
+      <path d="M 40 180 C 120 180, 160 220, 160 260 C 160 300, 120 300, 100 300 C 80 300, 60 280, 60 260 C 60 250, 70 240, 80 240 C 90 240, 100 250, 100 260 C 100 270, 120 270, 120 260 C 120 240, 90 220, 40 220 Z" fill="url(#frame-grad)" />
+      
+      <!-- Front Leg -->
+      <path d="M 120 280 C 120 320, 140 360, 140 450 L 100 450 C 100 380, 80 340, 80 280 Z" fill="url(#frame-grad)" />
     </g>
 
-    <!-- RIGHT LEG (A-Frame Structure) -->
-    <g>
-      <!-- Outer Metal Casing -->
-      <path d="M 584 380 L 804 780 L 754 780 L 544 380 Z" fill="url(#grad-teal)" />
-      <!-- Carbon Fiber Core -->
-      <path d="M 580 384 L 796 776 L 762 776 L 552 384 Z" fill="#111" />
-      <path d="M 580 384 L 796 776 L 762 776 L 552 384 Z" fill="url(#carbon-pattern)" />
-      <!-- Neon Core Wire -->
-      <line x1="566" y1="390" x2="779" y2="770" stroke="#80e5ff" stroke-width="6" stroke-linecap="round" filter="url(#neon-tube)" />
-      <!-- Bevel Highlights -->
-      <path d="M 584 380 L 804 780 L 799 780 L 579 380 Z" fill="url(#metal-edge)" />
+    <!-- RIGHT CAST IRON ARMREST & LEG -->
+    <g transform="translate(744, 250) scale(-1, 1)">
+      <!-- Backrest curve -->
+      <path d="M 60 0 C 30 0, 0 50, 0 150 C 0 250, 20 300, 20 400 L 60 400 C 50 300, 40 250, 40 150 C 40 70, 60 40, 80 40 Z" fill="url(#frame-grad)" />
+      <path d="M 60 0 C 30 0, 0 50, 0 150 C 0 250, 20 300, 20 400 L 60 400 C 50 300, 40 250, 40 150 C 40 70, 60 40, 80 40 Z" fill="url(#frame-highlight)" />
+      
+      <!-- Armrest loop -->
+      <path d="M 40 180 C 120 180, 160 220, 160 260 C 160 300, 120 300, 100 300 C 80 300, 60 280, 60 260 C 60 250, 70 240, 80 240 C 90 240, 100 250, 100 260 C 100 270, 120 270, 120 260 C 120 240, 90 220, 40 220 Z" fill="url(#frame-grad)" />
+      
+      <!-- Front Leg -->
+      <path d="M 120 280 C 120 320, 140 360, 140 450 L 100 450 C 100 380, 80 340, 80 280 Z" fill="url(#frame-grad)" />
     </g>
 
-    <!-- STRUCTURAL CROSSBEAM -->
-    <g>
-      <!-- Base Cylinder -->
-      <rect x="180" y="580" width="664" height="48" rx="24" fill="#1a1a24" />
-      <rect x="180" y="580" width="664" height="48" rx="24" fill="url(#carbon-pattern)" />
-      <!-- Gradient Armor Plating -->
-      <rect x="220" y="576" width="584" height="56" rx="16" fill="url(#bench-top)" opacity="0.9" />
-      <!-- Center Tech Node -->
-      <circle cx="512" cy="604" r="24" fill="#0f1624" stroke="url(#metal-edge)" stroke-width="4" />
-      <circle cx="512" cy="604" r="12" fill="#8080ff" filter="url(#neon-tube)" />
-      <!-- Horizontal Neon Strips -->
-      <rect x="240" y="602" width="230" height="4" rx="2" fill="#f45b69" filter="url(#neon-tube)" />
-      <rect x="554" y="602" width="230" height="4" rx="2" fill="#028090" filter="url(#neon-tube)" />
-    </g>
+    <!-- THE MESH SEATING (Backrest & Seat Base) -->
+    <!-- We draw the continuous S-curve of the seat as a single mesh block -->
+    <g transform="translate(180, 270)">
+      
+      <!-- Base Shape for Mesh Masking -->
+      <clipPath id="seat-clip">
+        <path d="M 20 0 L 644 0 C 644 0, 664 100, 664 200 C 664 240, 684 260, 704 260 L 704 280 C 664 280, 624 240, 624 200 C 624 100, 604 0, 604 0 Z" transform="scale(1, 1)" />
+        <!-- Simplified S-curve for the seating -->
+        <path d="M 20 0 L 644 0 L 644 150 C 644 200, 664 230, 700 240 L 700 270 C 640 260, 604 210, 604 150 L 604 0 Z" />
+        <path d="M 20 0 L 644 0 L 644 180 C 644 240, 680 260, 700 260 L 700 280 C 660 280, 604 250, 604 180 L 604 0 Z" />
+      </clipPath>
 
-    <!-- LEFT SEAT PLANK -->
-    <g>
-      <rect x="120" y="520" width="220" height="64" rx="16" fill="url(#grad-accent)" filter="url(#inner-shadow)" />
-      <!-- Glass Top Layer -->
-      <rect x="124" y="524" width="212" height="56" rx="12" fill="#000" opacity="0.4" />
-      <rect x="124" y="524" width="212" height="56" rx="12" fill="url(#carbon-pattern)" />
-      <rect x="124" y="524" width="212" height="20" rx="8" fill="url(#metal-edge)" opacity="0.6" />
-      <!-- Seat Rivets -->
-      <circle cx="150" cy="552" r="6" fill="#222" stroke="#fff" stroke-opacity="0.3" stroke-width="2" />
-      <circle cx="310" cy="552" r="6" fill="#222" stroke="#fff" stroke-opacity="0.3" stroke-width="2" />
-    </g>
+      <!-- Actual Mesh Surface -->
+      <g filter="url(#mesh-bevel)">
+        <!-- Backrest -->
+        <rect x="20" y="0" width="624" height="180" rx="10" fill="url(#frame-grad)" />
+        <rect x="20" y="0" width="624" height="180" rx="10" fill="url(#diamond-mesh)" />
+        
+        <!-- Seat Curve (The part you sit on) -->
+        <path d="M 20 170 L 644 170 C 644 220, 680 240, 720 240 L 720 260 C 660 260, 604 230, 604 170 L 20 170 Z" fill="url(#frame-grad)" />
+        <path d="M 20 170 L 644 170 C 644 220, 680 240, 720 240 L 720 260 C 660 260, 604 230, 604 170 L 20 170 Z" fill="url(#diamond-mesh)" />
+        
+        <!-- Front Lip Drop -->
+        <rect x="20" y="240" width="700" height="30" rx="15" fill="url(#frame-grad)" />
+        <rect x="20" y="240" width="700" height="30" rx="15" fill="url(#diamond-mesh)" />
+      </g>
 
-    <!-- RIGHT SEAT PLANK -->
-    <g>
-      <rect x="684" y="520" width="220" height="64" rx="16" fill="url(#grad-teal)" filter="url(#inner-shadow)" />
-      <!-- Glass Top Layer -->
-      <rect x="688" y="524" width="212" height="56" rx="12" fill="#000" opacity="0.4" />
-      <rect x="688" y="524" width="212" height="56" rx="12" fill="url(#carbon-pattern)" />
-      <rect x="688" y="524" width="212" height="20" rx="8" fill="url(#metal-edge)" opacity="0.6" />
-      <!-- Seat Rivets -->
-      <circle cx="714" cy="552" r="6" fill="#222" stroke="#fff" stroke-opacity="0.3" stroke-width="2" />
-      <circle cx="874" cy="552" r="6" fill="#222" stroke="#fff" stroke-opacity="0.3" stroke-width="2" />
-    </g>
+      <!-- Structural Supports Behind the Mesh -->
+      <rect x="150" y="0" width="20" height="250" fill="#05070a" opacity="0.8" />
+      <rect x="322" y="0" width="20" height="250" fill="#05070a" opacity="0.8" />
+      <rect x="494" y="0" width="20" height="250" fill="#05070a" opacity="0.8" />
 
-    <!-- MAIN TABLE TOP (The Monolith) -->
-    <g>
-      <!-- Base Shadow & Thickness -->
-      <rect x="250" y="300" width="524" height="100" rx="30" fill="#0f1218" />
+      <!-- The Brand Color Mesh Glows -->
+      <!-- Left Pink Glow -->
+      <rect x="20" y="0" width="200" height="270" fill="url(#mesh-glow-left)" style="mix-blend-mode: screen;" />
+      <!-- Center Purple Glow -->
+      <rect x="20" y="0" width="624" height="270" fill="url(#mesh-glow-center)" style="mix-blend-mode: screen;" />
+      <!-- Right Teal Glow -->
+      <rect x="444" y="0" width="200" height="270" fill="url(#mesh-glow-right)" style="mix-blend-mode: screen;" />
+
+      <!-- Thick Outer Trim for the Mesh Panels -->
+      <rect x="16" y="-4" width="632" height="16" rx="8" fill="url(#frame-grad)" />
+      <rect x="16" y="-4" width="632" height="8" rx="4" fill="url(#frame-highlight)" opacity="0.5" />
       
-      <!-- Primary Gradient Shell -->
-      <rect x="250" y="280" width="524" height="100" rx="30" fill="url(#bench-top)" filter="url(#inner-shadow)" />
-      
-      <!-- Deep Glass Core -->
-      <rect x="262" y="292" width="500" height="76" rx="20" fill="#05070a" opacity="0.8" />
-      <rect x="262" y="292" width="500" height="76" rx="20" fill="url(#carbon-pattern)" />
-      
-      <!-- Holographic Data Grid inside the table -->
-      <path d="M 280 330 L 744 330 M 350 300 L 350 360 M 450 300 L 450 360 M 550 300 L 550 360 M 650 300 L 650 360" stroke="#8080ff" stroke-width="2" stroke-opacity="0.3" />
-      
-      <!-- Glowing Edge Rim -->
-      <rect x="262" y="292" width="500" height="76" rx="20" fill="none" stroke="url(#metal-edge)" stroke-width="4" opacity="0.8" />
-      
-      <!-- Top Specular Highlight -->
-      <rect x="266" y="296" width="492" height="24" rx="12" fill="#ffffff" opacity="0.15" />
-      
-      <!-- Embedded Neon Status Lights -->
-      <rect x="300" y="310" width="40" height="8" rx="4" fill="#f45b69" filter="url(#neon-tube)" />
-      <rect x="350" y="310" width="12" height="8" rx="4" fill="#8080ff" filter="url(#neon-tube)" />
-      <rect x="370" y="310" width="12" height="8" rx="4" fill="#028090" filter="url(#neon-tube)" />
-      
-      <!-- Heavy Rivets -->
-      <circle cx="290" cy="330" r="8" fill="#111" stroke="#444" stroke-width="3" />
-      <circle cx="734" cy="330" r="8" fill="#111" stroke="#444" stroke-width="3" />
+      <rect x="16" y="254" width="708" height="20" rx="10" fill="url(#frame-grad)" />
+      <rect x="16" y="254" width="708" height="8" rx="4" fill="url(#frame-highlight)" opacity="0.5" />
     </g>
   </g>
 
-  <!-- Floating Tech Particles / Sparks -->
-  <g filter="url(#neon-tube)">
-    <circle cx="200" cy="250" r="3" fill="#f45b69" />
-    <circle cx="240" cy="220" r="5" fill="#ffb3ba" />
-    <circle cx="850" cy="350" r="4" fill="#028090" />
-    <circle cx="800" cy="280" r="6" fill="#80e5ff" />
-    <circle cx="512" cy="180" r="4" fill="#8080ff" />
-    <circle cx="150" cy="700" r="4" fill="#f45b69" />
-    <circle cx="880" cy="680" r="5" fill="#028090" />
-  </g>
-
-  <!-- Volumetric Light Rays (Subtle overlay) -->
-  <path d="M 512 0 L 200 1024 L 824 1024 Z" fill="#ffffff" opacity="0.02" style="mix-blend-mode: overlay;" />
+  <!-- Ground Shadow / Reflection -->
+  <ellipse cx="512" cy="760" rx="380" ry="20" fill="#000000" opacity="0.6" filter="url(#ambient-glow)" />
+  <ellipse cx="512" cy="760" rx="200" ry="10" fill="#8080ff" opacity="0.3" filter="url(#ambient-glow)" />
 </svg>
