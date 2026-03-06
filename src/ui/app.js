@@ -3,7 +3,15 @@ const state = {
   selectedRunId: "",
   currentRun: null,
   liveTimer: null,
+  councilData: null,
 };
+
+// XSS-safe HTML escaping
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
 
 // DOM refs matched to current index.html structure
 const runListEl = document.getElementById("runList");
@@ -389,6 +397,153 @@ launchForm.onsubmit = (e) => {
       submitLaunchBtn.textContent = "Start Run";
     });
 };
+
+// --- Tab switching ---
+const tabOverview = document.getElementById("tabOverview");
+const tabCouncil = document.getElementById("tabCouncil");
+const overviewTab = document.getElementById("overviewTab");
+const councilTab = document.getElementById("councilTab");
+const councilSwimlanes = document.getElementById("councilSwimlanes");
+const councilSummaryEl = document.getElementById("councilSummary");
+
+function switchTab(tab) {
+  if (tab === "overview") {
+    tabOverview.classList.add("active");
+    tabCouncil.classList.remove("active");
+    overviewTab.classList.remove("hidden");
+    councilTab.classList.add("hidden");
+  } else if (tab === "council") {
+    tabCouncil.classList.add("active");
+    tabOverview.classList.remove("active");
+    councilTab.classList.remove("hidden");
+    overviewTab.classList.add("hidden");
+    fetchCouncilReplay();
+  }
+}
+
+tabOverview.onclick = () => switchTab("overview");
+tabCouncil.onclick = () => switchTab("council");
+
+// --- Council Replay ---
+function fetchCouncilReplay() {
+  fetch("/api/council-replay?last=20")
+    .then((r) => r.json())
+    .then((data) => {
+      state.councilData = data;
+      renderCouncilReplay(data);
+    })
+    .catch((err) => {
+      councilSwimlanes.innerHTML = '<p style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:20px;">Failed to load council replay.</p>';
+    });
+}
+
+function renderCouncilReplay(data) {
+  councilSwimlanes.innerHTML = "";
+  const runs = Array.isArray(data.runs) ? data.runs : [];
+  const tweaks = Array.isArray(data.tweaks) ? data.tweaks : [];
+  const summary = data.summary || {};
+
+  // Update summary text
+  if (councilSummaryEl) {
+    const parts = [];
+    if (summary.total_tweaks_seen) parts.push(summary.total_tweaks_seen + " tweaks");
+    if (summary.escalated) parts.push(summary.escalated + " escalated");
+    if (summary.recurring) parts.push(summary.recurring + " recurring");
+    if (summary.resolved) parts.push(summary.resolved + " resolved");
+    if (summary.new) parts.push(summary.new + " new");
+    councilSummaryEl.textContent = parts.join(" / ");
+  }
+
+  if (!tweaks.length) {
+    councilSwimlanes.innerHTML = '<p style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:20px;">No council tweaks found across runs.</p>';
+    return;
+  }
+
+  // Run column headers
+  if (runs.length > 0) {
+    const headerRow = document.createElement("div");
+    headerRow.className = "council-run-headers";
+    runs.forEach((run) => {
+      const h = document.createElement("div");
+      h.className = "council-run-header";
+      h.textContent = run.run_id;
+      h.title = run.run_id;
+      headerRow.appendChild(h);
+    });
+    councilSwimlanes.appendChild(headerRow);
+  }
+
+  // Tweak rows
+  tweaks.forEach((tweak) => {
+    const row = document.createElement("div");
+    row.className = "council-row status-" + escapeHtml(tweak.status || "one-time");
+
+    // Label section
+    const label = document.createElement("div");
+    label.className = "council-label";
+
+    const titleEl = document.createElement("div");
+    titleEl.className = "council-label-title";
+    titleEl.textContent = tweak.title || "Untitled";
+    titleEl.title = tweak.title || "";
+
+    const moduleEl = document.createElement("div");
+    moduleEl.className = "council-label-module";
+    moduleEl.textContent = tweak.module || "unknown";
+
+    label.append(titleEl, moduleEl);
+
+    // Delta signal
+    const delta = tweak.delta_signal || {};
+    const deltaEl = document.createElement("span");
+    deltaEl.className = "council-delta " + escapeHtml(delta.direction || "unchanged");
+    if (delta.direction === "improved") {
+      deltaEl.textContent = "+" + delta.delta + "%";
+    } else if (delta.direction === "regressed") {
+      deltaEl.textContent = delta.delta + "%";
+    } else {
+      deltaEl.textContent = "0%";
+    }
+
+    // Cells
+    const cellsContainer = document.createElement("div");
+    cellsContainer.className = "council-cells";
+
+    const runDetail = Array.isArray(tweak.run_detail) ? tweak.run_detail : [];
+    runDetail.forEach((rd) => {
+      const cell = document.createElement("div");
+      cell.className = "council-cell";
+      cell.title = rd.run_id || "";
+
+      if (rd.present) {
+        // Determine cell color based on tweak status
+        if (tweak.status === "escalated") {
+          cell.classList.add("cell-escalated");
+        } else if (tweak.status === "resolved") {
+          cell.classList.add("cell-resolved");
+        } else {
+          cell.classList.add("cell-present");
+        }
+        // Show priority number
+        if (rd.priority != null) {
+          cell.textContent = String(rd.priority);
+        }
+      } else {
+        cell.classList.add("cell-absent");
+      }
+
+      cellsContainer.appendChild(cell);
+    });
+
+    // Status badge
+    const badge = document.createElement("span");
+    badge.className = "council-status-badge";
+    badge.textContent = tweak.status || "unknown";
+
+    row.append(label, deltaEl, cellsContainer, badge);
+    councilSwimlanes.appendChild(row);
+  });
+}
 
 // --- Boot ---
 loadRuns();

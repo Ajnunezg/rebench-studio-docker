@@ -315,6 +315,11 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
                     "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 }
             )
+        if path == "/api/council-replay":
+            from council_replay import build_council_replay
+            last_n = int(query.get("last", ["20"])[0])
+            replay = build_council_replay(self.results_root, last_n=min(last_n, 50))
+            return self._json(replay)
         return self.send_error(404)
 
     def do_POST(self) -> None:

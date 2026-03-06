@@ -182,6 +182,9 @@ def harvest_council_output(
     start = time.monotonic()
     pane_id_text = pane_id.strip()
     last_excerpt = ""
+    poll_interval = 3.0  # Start at 3s
+    poll_max = 30.0      # Cap at 30s
+    poll_backoff = 1.5   # Multiplier after 60s elapsed
     while (time.monotonic() - start) < max(1, timeout_seconds):
         if output_path.exists() and output_path.stat().st_size > 0:
             result = {
@@ -204,7 +207,10 @@ def harvest_council_output(
                     "excerpt_path": excerpt_path.as_posix(),
                     "elapsed_seconds": int(time.monotonic() - start),
                 }
-        time.sleep(3)
+        time.sleep(poll_interval)
+        elapsed = time.monotonic() - start
+        if elapsed > 60.0:
+            poll_interval = min(poll_interval * poll_backoff, poll_max)
     if last_excerpt:
         excerpt_path.write_text(last_excerpt, encoding="utf-8")
     return {
