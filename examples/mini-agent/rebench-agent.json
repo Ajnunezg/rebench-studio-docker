@@ -1,0 +1,6 @@
+{
+  "name": "Mini Example Agent",
+  "entry_point": "python3 agent.py",
+  "install_command": "",
+  "args_template": "--model {model} --workers {workers} --output-jsonl {output_jsonl} --run-id {run_id}"
+}

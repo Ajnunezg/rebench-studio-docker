@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "terminus-kira"
+version = "0.1.0"
+description = "KIRA (Krafton AI) TerminalBench agent - standalone integration for Rebench Studio"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=0.39.0",
+    "litellm>=1.50.0",
+    "tenacity>=8.2.0",
+    "Pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+include = ["terminus_kira*"]

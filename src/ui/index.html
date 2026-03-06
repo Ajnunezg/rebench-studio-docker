@@ -34,6 +34,9 @@
           <button class="mac-icon-btn" id="openLaunchModalBtn" title="New Run">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           </button>
+          <button class="mac-icon-btn" id="openEvalBuilderBtn" title="Custom Evals">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </button>
         </div>
       </div>
       <div class="run-list" id="runList"></div>
@@ -64,6 +67,9 @@
           <div class="tab-bar">
             <button class="tab-btn active" id="tabOverview" type="button">Overview</button>
             <button class="tab-btn" id="tabCouncil" type="button">Council</button>
+            <button class="tab-btn" id="tabAnalysis" type="button">Analysis</button>
+            <button class="tab-btn" id="tabPlayground" type="button">Playground</button>
+            <button class="tab-btn" id="tabMonitor" type="button">Monitor</button>
           </div>
 
           <!-- Overview Tab Content -->
@@ -127,6 +133,159 @@
                 <span class="council-summary" id="councilSummary"></span>
               </div>
               <div class="council-swimlanes" id="councilSwimlanes"></div>
+            </div>
+          </div>
+
+          <!-- Analysis Tab Content -->
+          <div id="analysisTab" class="hidden">
+            <!-- Pareto Frontier -->
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Cost vs Quality — Pareto Frontier</span>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <select class="mac-input" id="paretoCategoryFilter" style="font-size:11px; padding:2px 6px;">
+                    <option value="">All Categories</option>
+                    <option value="coding">Coding</option>
+                    <option value="knowledge">Knowledge</option>
+                    <option value="math">Math</option>
+                    <option value="agentic">Agentic</option>
+                    <option value="tool_use">Tool Use</option>
+                  </select>
+                </div>
+              </div>
+              <div class="pareto-chart-area" id="paretoChart">
+                <p class="empty-state-text">Loading Pareto data...</p>
+              </div>
+            </div>
+
+            <!-- Regression Comparison -->
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Regression Comparison</span>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <select class="mac-input" id="regBaseline" style="font-size:11px; padding:2px 6px;">
+                    <option value="">Baseline run...</option>
+                  </select>
+                  <select class="mac-input" id="regCurrent" style="font-size:11px; padding:2px 6px;">
+                    <option value="">Current run...</option>
+                  </select>
+                  <button class="mac-btn" id="regCompareBtn" type="button" style="font-size:11px; padding:2px 10px;">Compare</button>
+                </div>
+              </div>
+              <div id="regressionResults"></div>
+            </div>
+
+            <!-- Radar Chart -->
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Multi-Benchmark Radar</span>
+              </div>
+              <div class="pareto-chart-area" id="radarChart">
+                <p class="empty-state-text">Select runs to view radar comparison.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Playground Tab Content -->
+          <div id="playgroundTab" class="hidden">
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Prompt Playground</span>
+              </div>
+              <div style="padding:16px;">
+                <div class="mac-form-group" style="align-items:flex-start;">
+                  <label style="margin-top:6px; width:60px;">Prompt</label>
+                  <textarea class="mac-input" id="pgPrompt" rows="4" style="resize:vertical;" placeholder="Enter your prompt..."></textarea>
+                </div>
+                <div style="display:flex; gap:12px; align-items:center; margin-bottom:12px;">
+                  <div class="mac-form-group" style="flex:1; margin-bottom:0;">
+                    <label style="width:60px;">Model A</label>
+                    <select class="mac-input" id="pgModelA">
+                      <option value="claude-sonnet-4-20250514">Claude Sonnet</option>
+                      <option value="claude-opus-4-20250514">Claude Opus</option>
+                      <option value="gpt-4o">GPT-4o</option>
+                      <option value="gpt-4o-mini">GPT-4o Mini</option>
+                      <option value="o3-mini">o3-mini</option>
+                      <option value="gemini-2.0-flash">Gemini Flash</option>
+                      <option value="deepseek-chat">DeepSeek Chat</option>
+                    </select>
+                  </div>
+                  <div class="mac-form-group" style="flex:1; margin-bottom:0;">
+                    <label style="width:60px;">Model B</label>
+                    <select class="mac-input" id="pgModelB">
+                      <option value="gpt-4o">GPT-4o</option>
+                      <option value="claude-sonnet-4-20250514">Claude Sonnet</option>
+                      <option value="claude-opus-4-20250514">Claude Opus</option>
+                      <option value="gpt-4o-mini">GPT-4o Mini</option>
+                      <option value="o3-mini">o3-mini</option>
+                      <option value="gemini-2.0-flash">Gemini Flash</option>
+                      <option value="deepseek-chat">DeepSeek Chat</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="display:flex; gap:12px; align-items:center; margin-bottom:16px;">
+                  <div class="mac-form-group" style="margin-bottom:0;">
+                    <label style="width:60px;">Temp</label>
+                    <input type="number" class="mac-input" id="pgTemp" value="0.7" min="0" max="2" step="0.1" style="width:70px;">
+                  </div>
+                  <div class="mac-form-group" style="margin-bottom:0;">
+                    <label style="width:70px;">Max Tok</label>
+                    <input type="number" class="mac-input" id="pgMaxTokens" value="1024" min="1" max="4096" style="width:80px;">
+                  </div>
+                  <button class="mac-btn mac-btn-primary" id="pgRunBtn" type="button">Run</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dual response panels -->
+            <div class="pg-dual-panel">
+              <div class="glass-panel pg-response-panel">
+                <div class="panel-header">
+                  <span class="panel-title" id="pgLabelA">Model A</span>
+                  <span class="pg-latency-badge" id="pgLatencyA"></span>
+                </div>
+                <pre class="terminal-content" id="pgResponseA">Run a prompt to see results...</pre>
+                <div class="pg-cost-line" id="pgCostA"></div>
+              </div>
+              <div class="glass-panel pg-response-panel">
+                <div class="panel-header">
+                  <span class="panel-title" id="pgLabelB">Model B</span>
+                  <span class="pg-latency-badge" id="pgLatencyB"></span>
+                </div>
+                <pre class="terminal-content" id="pgResponseB">Run a prompt to see results...</pre>
+                <div class="pg-cost-line" id="pgCostB"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Monitor Tab Content -->
+          <div id="monitorTab" class="hidden">
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Production Monitor</span>
+                <button class="mac-btn" id="monRefreshBtn" type="button" style="font-size:11px; padding:2px 10px;">Refresh</button>
+              </div>
+              <div class="monitor-summary" id="monitorSummary">
+                <p class="empty-state-text">Loading monitor data...</p>
+              </div>
+            </div>
+
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Alerts</span>
+              </div>
+              <div class="mac-list" id="monitorAlerts">
+                <p class="empty-state-text">No alerts.</p>
+              </div>
+            </div>
+
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Metric Time Series</span>
+              </div>
+              <div class="pareto-chart-area" id="monitorChart">
+                <p class="empty-state-text">No data yet. Send webhooks to /api/monitor/webhook to start tracking.</p>
+              </div>
             </div>
           </div>
 
@@ -206,6 +365,44 @@
         <div class="sheet-actions">
           <button type="button" class="mac-btn" id="cancelLaunchBtn">Cancel</button>
           <button type="submit" class="mac-btn mac-btn-primary" id="submitLaunchBtn">Start Run</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Eval Builder Modal -->
+  <div class="mac-sheet-overlay" id="evalBuilderModal" role="dialog" aria-modal="true" aria-label="Create Custom Eval">
+    <div class="mac-sheet" id="evalBuilderSheet" style="width:520px;">
+      <div class="sheet-header">
+        <h3>Create Custom Eval</h3>
+      </div>
+      <form id="evalBuilderForm">
+        <div class="mac-form-group">
+          <label>Name</label>
+          <input type="text" class="mac-input" id="evalName" name="name" required>
+        </div>
+        <div class="mac-form-group">
+          <label>Type</label>
+          <select class="mac-input" id="evalType" name="eval_type">
+            <option value="llm_judge">LLM Judge</option>
+            <option value="code">Code</option>
+            <option value="regex">Regex</option>
+          </select>
+        </div>
+        <div class="mac-form-group" style="align-items:flex-start;">
+          <label style="margin-top:6px;">Rubric</label>
+          <textarea class="mac-input" id="evalRubric" name="rubric" rows="4" style="resize:vertical;" placeholder="For LLM Judge: evaluation criteria text&#10;For Code: Python snippet with score/explanation vars&#10;For Regex: JSON array of patterns"></textarea>
+        </div>
+        <div class="mac-form-group" style="align-items:flex-start;">
+          <label style="margin-top:6px;">Test Cases</label>
+          <div style="flex:1;">
+            <div id="evalTestCases"></div>
+            <button type="button" class="mac-btn" id="addTestCaseBtn" style="margin-top:8px; font-size:11px;">+ Add Test Case</button>
+          </div>
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="mac-btn" id="cancelEvalBtn">Cancel</button>
+          <button type="submit" class="mac-btn mac-btn-primary" id="submitEvalBtn">Create Eval</button>
         </div>
       </form>
     </div>

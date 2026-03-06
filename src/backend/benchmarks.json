@@ -1,0 +1,94 @@
+{
+  "benchmarks": [
+    {
+      "key": "swe_verified",
+      "label": "SWE-bench Verified",
+      "category": "coding",
+      "split": "verified",
+      "runner_type": "swebench",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "swe_pro",
+      "label": "SWE-bench Pro",
+      "category": "coding",
+      "split": "pro",
+      "runner_type": "swebench",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "swe_rebench",
+      "label": "SWE-rebench",
+      "category": "coding",
+      "split": "rebench",
+      "runner_type": "swebench",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "humaneval",
+      "label": "HumanEval",
+      "category": "coding",
+      "split": "",
+      "runner_type": "humaneval",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "tool_comp",
+      "label": "ToolComp",
+      "category": "tool_use",
+      "split": "",
+      "runner_type": "tool_bench",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "mmlu_pro",
+      "label": "MMLU-Pro",
+      "category": "knowledge",
+      "split": "",
+      "runner_type": "mmlu_pro",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "gsm8k",
+      "label": "GSM8K",
+      "category": "math",
+      "split": "",
+      "runner_type": "gsm8k",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "math_500",
+      "label": "MATH-500",
+      "category": "math",
+      "split": "",
+      "runner_type": "math500",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "ifeval",
+      "label": "IFEval",
+      "category": "agentic",
+      "split": "",
+      "runner_type": "ifeval",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    },
+    {
+      "key": "terminal_bench",
+      "label": "Terminal-Bench",
+      "category": "agentic",
+      "split": "",
+      "runner_type": "terminal_bench",
+      "metrics_schema": ["resolved", "total", "pass_rate"],
+      "scoring_fn": "pass_rate"
+    }
+  ]
+}

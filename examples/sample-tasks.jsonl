@@ -1,0 +1,5 @@
+{"task": "arithmetic-001", "description": "Verify basic arithmetic: 2 + 2 should equal 4"}
+{"task": "string-reverse-001", "description": "Reverse the string 'hello' to get 'olleh'"}
+{"task": "list-sort-001", "description": "Sort the list [3, 1, 4, 1, 5] in ascending order"}
+{"task": "dict-merge-001", "description": "Merge two dictionaries: {'a': 1} and {'b': 2} into {'a': 1, 'b': 2}"}
+{"task": "file-io-001", "description": "Write 'hello world' to a temp file and read it back"}

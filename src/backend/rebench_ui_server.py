@@ -384,6 +384,89 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
             from dataset_manager import list_datasets
             datasets = list_datasets(self.results_root)
             return self._json({"status": "ok", "datasets": datasets})
+        if path == "/api/analysis/pareto":
+            from quality_analysis import get_pareto_data
+            category = (query.get("category", [""])[0]).strip()
+            pareto = get_pareto_data(_enumerate_runs(self.results_root), results_root=self.results_root, category=category)
+            pareto["status"] = "ok"
+            return self._json(pareto)
+        if path == "/api/analysis/regression":
+            from quality_analysis import detect_regression
+            current_id = (query.get("current", [""])[0]).strip()
+            baseline_id = (query.get("baseline", [""])[0]).strip()
+            try:
+                threshold = float(query.get("threshold", ["0.02"])[0])
+            except ValueError:
+                return self._json({"status": "invalid_threshold", "error": "threshold must be a number"}, 400)
+            if not current_id or not baseline_id:
+                return self._json({"status": "missing_params", "error": "current and baseline required"}, 400)
+            runs = _enumerate_runs(self.results_root)
+            current_runs = [r for r in runs if r.get("run_id") == current_id]
+            baseline_runs = [r for r in runs if r.get("run_id") == baseline_id]
+            if not current_runs:
+                return self._json({"status": "not_found", "error": "current run not found"}, 404)
+            if not baseline_runs:
+                return self._json({"status": "not_found", "error": "baseline run not found"}, 404)
+            result = detect_regression(current_runs, baseline_runs, threshold=threshold)
+            result["status"] = "ok"
+            return self._json(result)
+        if path == "/api/custom-evals":
+            from custom_eval import list_evals
+            return self._json({"status": "ok", "evals": list_evals()})
+
+        if path.startswith("/api/custom-evals/") and path.endswith("/results"):
+            eval_id = path.removeprefix("/api/custom-evals/").removesuffix("/results")
+            if not eval_id or ".." in eval_id:
+                return self._json({"status": "invalid_id"}, 400)
+            from custom_eval import get_eval_results
+            return self._json({"status": "ok", "results": get_eval_results(eval_id)})
+
+        if path.startswith("/api/custom-evals/"):
+            eval_id = path.removeprefix("/api/custom-evals/")
+            if not eval_id or ".." in eval_id:
+                return self._json({"status": "invalid_id"}, 400)
+            from custom_eval import get_eval
+            spec = get_eval(eval_id)
+            if not spec:
+                return self._json({"status": "not_found"}, 404)
+            return self._json({"status": "ok", "eval": spec})
+
+        if path == "/api/playground/sessions":
+            from prompt_playground import list_sessions
+            return self._json({"status": "ok", "sessions": list_sessions()})
+
+        if path.startswith("/api/playground/session"):
+            qs = urllib.parse.parse_qs(parsed.query)
+            session_id = qs.get("id", [""])[0]
+            if not session_id:
+                return self._json({"status": "missing_id"}, 400)
+            from prompt_playground import get_session
+            session = get_session(session_id)
+            if not session:
+                return self._json({"status": "not_found"}, 404)
+            return self._json({"status": "ok", "session": session})
+
+        if path == "/api/latency":
+            qs = urllib.parse.parse_qs(parsed.query)
+            model = qs.get("model", [None])[0]
+            from latency_tracker import get_stats
+            return self._json({"status": "ok", "stats": get_stats(model)})
+
+        if path == "/api/monitor/summary":
+            from monitor import get_monitor_summary
+            return self._json({"status": "ok", **get_monitor_summary()})
+
+        if path == "/api/monitor/alerts":
+            from monitor import get_alerts
+            return self._json({"status": "ok", "alerts": get_alerts()})
+
+        if path == "/api/monitor/rolling":
+            qs = urllib.parse.parse_qs(parsed.query)
+            model = qs.get("model", [None])[0]
+            metric = qs.get("metric", [None])[0]
+            from monitor import get_rolling_averages
+            return self._json({"status": "ok", "averages": get_rolling_averages(model, metric)})
+
         return self.send_error(404)
 
     def do_POST(self) -> None:
@@ -443,7 +526,89 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
                 return self._json({"status": "ok", "run_id": run_id})
             except Exception as e:
                 return self._json({"status": "launch_failed", "error": str(e)}, 500)
-                
+
+        if path == "/api/analysis/quality-gate":
+            from quality_analysis import quality_gate
+            from leaderboard import build_leaderboard
+            content_length = int(self.headers.get("Content-Length", 0))
+            config = {}
+            if content_length > 0:
+                try:
+                    body = self.rfile.read(content_length).decode("utf-8")
+                    config = json.loads(body)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    pass
+            runs = _enumerate_runs(self.results_root)
+            lb = build_leaderboard(runs, results_root=self.results_root)
+            entries = lb.get("entries", [])
+            result = quality_gate(entries, config)
+            result["status"] = "ok"
+            return self._json(result)
+
+        if path == "/api/custom-evals":
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length).decode("utf-8")
+            try:
+                spec_dict = json.loads(body)
+            except json.JSONDecodeError:
+                return self._json({"status": "invalid_json"}, 400)
+            from custom_eval import create_eval
+            result = create_eval(spec_dict)
+            return self._json({"status": "ok", "eval": result}, 201)
+
+        if path.startswith("/api/custom-evals/") and path.endswith("/run"):
+            eval_id = path.removeprefix("/api/custom-evals/").removesuffix("/run")
+            if not eval_id or ".." in eval_id:
+                return self._json({"status": "invalid_id"}, 400)
+            content_length = int(self.headers.get("Content-Length", 0))
+            config = {}
+            if content_length > 0:
+                try:
+                    body = self.rfile.read(content_length).decode("utf-8")
+                    config = json.loads(body)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    pass
+            model = config.get("model", "claude-sonnet-4-20250514")
+            from custom_eval import run_eval_suite
+            result = run_eval_suite(eval_id, model, config)
+            if "error" in result:
+                return self._json({"status": result["error"]}, 404)
+            return self._json({"status": "ok", "result": result})
+
+        if path == "/api/playground/run":
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length).decode("utf-8")
+            try:
+                payload = json.loads(body)
+            except json.JSONDecodeError:
+                return self._json({"status": "invalid_json"}, 400)
+            prompt = payload.get("prompt", "")
+            models = payload.get("models", [])
+            temperature = float(payload.get("temperature", 0.7))
+            max_tokens = int(payload.get("max_tokens", 1024))
+            if not prompt or not models:
+                return self._json({"status": "missing_fields"}, 400)
+            from prompt_playground import run_prompt, save_session
+            results = run_prompt(prompt, models, temperature, max_tokens)
+            # Record latency data
+            from latency_tracker import record as lt_record
+            for r in results:
+                tps = r["tokens_out"] / (r["latency_ms"] / 1000) if r.get("latency_ms", 0) > 0 and r.get("tokens_out", 0) > 0 else 0
+                lt_record(r["model"], r.get("ttft_ms", 0), tps, r.get("latency_ms", 0), r.get("tokens_in", 0), r.get("tokens_out", 0))
+            session = save_session(prompt, results)
+            return self._json({"status": "ok", "results": results, "session_id": session["session_id"]})
+
+        if path == "/api/monitor/webhook":
+            content_length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(content_length).decode("utf-8")
+            try:
+                payload = json.loads(body)
+            except json.JSONDecodeError:
+                return self._json({"status": "invalid_json"}, 400)
+            from monitor import ingest_webhook
+            result = ingest_webhook(payload)
+            return self._json(result)
+
         self.send_error(404)
 
     def do_DELETE(self) -> None:
@@ -470,6 +635,15 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
             shutil.move(str(run_root), str(trash_dest))
             return self._json({"status": "ok", "run_id": run_id})
 
+        if path.startswith("/api/custom-evals/"):
+            eval_id = path.removeprefix("/api/custom-evals/")
+            if not eval_id or ".." in eval_id:
+                return self._json({"status": "invalid_id"}, 400)
+            from custom_eval import delete_eval
+            if delete_eval(eval_id):
+                return self._json({"status": "ok"})
+            return self._json({"status": "not_found"}, 404)
+
         self.send_error(404)
 
 
@@ -487,7 +661,7 @@ def main() -> int:
     args = build_parser().parse_args()
     results_root = Path(args.results_root).expanduser().resolve()
     results_root.mkdir(parents=True, exist_ok=True)
-    assets_root = Path(__file__).with_name("rebench_ui").resolve()
+    assets_root = (Path(__file__).parent.parent / "ui").resolve()
     RebenchDashboardHandler.results_root = results_root
     RebenchDashboardHandler.assets_root = assets_root
     run_id = (str(args.run_id).strip())

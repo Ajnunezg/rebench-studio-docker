@@ -10,6 +10,7 @@ const state = {
   leaderboardSortDir: "desc",
   focusIndex: -1,
   benchmarks: [],
+  customEvals: [],
 };
 
 // XSS-safe HTML escaping
@@ -669,28 +670,45 @@ launchForm.onsubmit = (e) => {
 // --- Tab switching ---
 const tabOverview = document.getElementById("tabOverview");
 const tabCouncil = document.getElementById("tabCouncil");
+const tabAnalysis = document.getElementById("tabAnalysis");
+const tabPlayground = document.getElementById("tabPlayground");
 const overviewTab = document.getElementById("overviewTab");
 const councilTab = document.getElementById("councilTab");
+const analysisTabEl = document.getElementById("analysisTab");
 const councilSwimlanes = document.getElementById("councilSwimlanes");
 const councilSummaryEl = document.getElementById("councilSummary");
 
 function switchTab(tab) {
-  if (tab === "overview") {
-    tabOverview.classList.add("active");
-    tabCouncil.classList.remove("active");
-    overviewTab.classList.remove("hidden");
-    councilTab.classList.add("hidden");
-  } else if (tab === "council") {
-    tabCouncil.classList.add("active");
-    tabOverview.classList.remove("active");
-    councilTab.classList.remove("hidden");
-    overviewTab.classList.add("hidden");
-    fetchCouncilReplay();
+  var tabs = [
+    { btn: tabOverview, panel: overviewTab, name: "overview" },
+    { btn: tabCouncil, panel: councilTab, name: "council" },
+    { btn: tabAnalysis, panel: analysisTabEl, name: "analysis" },
+    { btn: tabPlayground, panel: document.getElementById("playgroundTab"), name: "playground" },
+    { btn: document.getElementById("tabMonitor"), panel: document.getElementById("monitorTab"), name: "monitor" },
+  ];
+  tabs.forEach(function(t) {
+    if (t.name === tab) {
+      if (t.btn) t.btn.classList.add("active");
+      if (t.panel) t.panel.classList.remove("hidden");
+    } else {
+      if (t.btn) t.btn.classList.remove("active");
+      if (t.panel) t.panel.classList.add("hidden");
+    }
+  });
+  if (tab === "council") fetchCouncilReplay();
+  if (tab === "analysis") {
+    fetchParetoData();
+    populateRegressionDropdowns();
   }
+  if (tab === "monitor") fetchMonitorData();
 }
 
 tabOverview.onclick = () => switchTab("overview");
 tabCouncil.onclick = () => switchTab("council");
+if (tabAnalysis) tabAnalysis.onclick = () => switchTab("analysis");
+if (tabPlayground) tabPlayground.onclick = () => switchTab("playground");
+var tabMonitorBtn = document.getElementById("tabMonitor");
+if (tabMonitorBtn) tabMonitorBtn.onclick = () => switchTab("monitor");
 
 // --- Council Replay ---
 function fetchCouncilReplay() {
@@ -1131,6 +1149,486 @@ if (leaderboardTable) {
     }
   });
 }
+
+// --- Analysis Tab ---
+var paretoChartEl = document.getElementById("paretoChart");
+var paretoCategoryFilter = document.getElementById("paretoCategoryFilter");
+var regBaseline = document.getElementById("regBaseline");
+var regCurrent = document.getElementById("regCurrent");
+var regCompareBtn = document.getElementById("regCompareBtn");
+var regressionResults = document.getElementById("regressionResults");
+var radarChartEl = document.getElementById("radarChart");
+
+function fetchParetoData() {
+  var cat = paretoCategoryFilter ? paretoCategoryFilter.value : "";
+  var url = "/api/analysis/pareto" + (cat ? "?category=" + encodeURIComponent(cat) : "");
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.points && data.points.length > 0) {
+        renderParetoChart(data.points, data.frontier || []);
+      } else {
+        if (paretoChartEl) paretoChartEl.innerHTML = '<p class="empty-state-text">No data available for Pareto chart.</p>';
+      }
+    })
+    .catch(function() {
+      if (paretoChartEl) paretoChartEl.innerHTML = '<p class="empty-state-text">Failed to load Pareto data.</p>';
+    });
+}
+
+function renderParetoChart(points, frontier) {
+  if (!paretoChartEl) return;
+  var W = 600, H = 340, PAD = 50;
+
+  var maxCost = 0, maxQuality = 0;
+  points.forEach(function(p) {
+    if (p.cost > maxCost) maxCost = p.cost;
+    if (p.quality > maxQuality) maxQuality = p.quality;
+  });
+  if (maxCost === 0) maxCost = 1;
+  if (maxQuality === 0) maxQuality = 1;
+
+  function sx(v) { return PAD + (v / maxCost) * (W - PAD * 2); }
+  function sy(v) { return H - PAD - (v / maxQuality) * (H - PAD * 2); }
+
+  var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;margin:auto;">';
+  // Axes
+  svg += '<line x1="' + PAD + '" y1="' + (H - PAD) + '" x2="' + (W - PAD) + '" y2="' + (H - PAD) + '" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>';
+  svg += '<line x1="' + PAD + '" y1="' + PAD + '" x2="' + PAD + '" y2="' + (H - PAD) + '" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>';
+  svg += '<text x="' + (W / 2) + '" y="' + (H - 10) + '" fill="rgba(255,255,255,0.5)" font-size="11" text-anchor="middle" font-family="var(--font-sans)">Cost ($)</text>';
+  svg += '<text x="15" y="' + (H / 2) + '" fill="rgba(255,255,255,0.5)" font-size="11" text-anchor="middle" font-family="var(--font-sans)" transform="rotate(-90,15,' + (H / 2) + ')">Quality (%)</text>';
+
+  // Frontier line
+  if (frontier.length > 1) {
+    var pathParts = [];
+    frontier.forEach(function(f, i) {
+      pathParts.push((i === 0 ? "M" : "L") + sx(f.cost).toFixed(1) + "," + sy(f.quality).toFixed(1));
+    });
+    svg += '<path d="' + pathParts.join(" ") + '" fill="none" stroke="var(--highlight)" stroke-width="2" stroke-dasharray="6,3" opacity="0.7"/>';
+  }
+
+  // Points
+  var catColors = { coding: "#8080FF", knowledge: "#80FF80", math: "#FFD166", agentic: "#F45B69", tool_use: "#A078FF" };
+  points.forEach(function(p) {
+    var color = catColors[p.category] || "rgba(255,255,255,0.6)";
+    var cx = sx(p.cost).toFixed(1);
+    var cy = sy(p.quality).toFixed(1);
+    var isPareto = p.is_frontier || frontier.some(function(f) { return f.run_id === p.run_id; });
+    var r = isPareto ? 6 : 4;
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + color + '" opacity="0.85" stroke="' + (isPareto ? '#fff' : 'none') + '" stroke-width="' + (isPareto ? 1.5 : 0) + '">';
+    svg += '<title>' + escapeHtml(p.agent || "?") + ' (' + escapeHtml(p.model || "?") + ')\nCost: $' + (p.cost || 0).toFixed(2) + '\nQuality: ' + (p.quality || 0).toFixed(1) + '%</title>';
+    svg += '</circle>';
+  });
+
+  svg += '</svg>';
+  paretoChartEl.innerHTML = svg;
+}
+
+function populateRegressionDropdowns() {
+  if (!regBaseline || !regCurrent) return;
+  var runs = state.runs || [];
+  [regBaseline, regCurrent].forEach(function(sel) {
+    var val = sel.value;
+    sel.innerHTML = '<option value="">Select run...</option>';
+    runs.forEach(function(r) {
+      var opt = document.createElement("option");
+      opt.value = r.run_id;
+      opt.textContent = r.run_id;
+      sel.appendChild(opt);
+    });
+    sel.value = val;
+  });
+}
+
+function fetchRegression() {
+  var baseline = regBaseline ? regBaseline.value : "";
+  var current = regCurrent ? regCurrent.value : "";
+  if (!baseline || !current) {
+    if (regressionResults) regressionResults.innerHTML = '<p class="empty-state-text">Select both a baseline and current run.</p>';
+    return;
+  }
+  fetch("/api/analysis/regression?current=" + encodeURIComponent(current) + "&baseline=" + encodeURIComponent(baseline))
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      renderRegressionTable(data);
+      // Build score dicts from deltas array for radar chart
+      var deltas = data.deltas || [];
+      if (Array.isArray(deltas) && deltas.length >= 3) {
+        var curScores = {}, baseScores = {};
+        deltas.forEach(function(d) {
+          if (d.current_rate != null && d.baseline_rate != null) {
+            curScores[d.benchmark] = d.current_rate;
+            baseScores[d.benchmark] = d.baseline_rate;
+          }
+        });
+        if (Object.keys(curScores).length >= 3) {
+          renderRadarChart(curScores, baseScores, current, baseline);
+        }
+      }
+    })
+    .catch(function() {
+      if (regressionResults) regressionResults.innerHTML = '<p class="empty-state-text">Failed to load regression data.</p>';
+    });
+}
+
+function renderRegressionTable(data) {
+  if (!regressionResults) return;
+  var deltas = data.deltas || [];
+  if (!Array.isArray(deltas) || deltas.length === 0) {
+    regressionResults.innerHTML = '<p class="empty-state-text">No comparable metrics between these runs.</p>';
+    return;
+  }
+  var html = '<table class="regression-table"><thead><tr><th>Benchmark</th><th>Baseline</th><th>Current</th><th>Delta</th><th>Status</th></tr></thead><tbody>';
+  deltas.forEach(function(d) {
+    var delta = d.delta;
+    var deltaClass = delta > 0 ? "reg-positive" : delta < 0 ? "reg-negative" : "reg-neutral";
+    var deltaText = delta != null ? ((delta > 0 ? "+" : "") + (delta * 100).toFixed(1) + "%") : "N/A";
+    var baseVal = d.baseline_rate != null ? (d.baseline_rate * 100).toFixed(1) + "%" : "-";
+    var curVal = d.current_rate != null ? (d.current_rate * 100).toFixed(1) + "%" : "-";
+    var statusClass = d.status === "regression" ? "reg-negative" : d.status === "improvement" ? "reg-positive" : "reg-neutral";
+    html += '<tr><td>' + escapeHtml(d.benchmark || "?") + '</td><td>' + baseVal + '</td><td>' + curVal + '</td><td class="' + deltaClass + '">' + deltaText + '</td><td class="' + statusClass + '">' + escapeHtml(d.status || "") + '</td></tr>';
+  });
+  html += '</tbody></table>';
+  if (data.has_regression) {
+    html += '<div class="reg-warning"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> ' + data.regression_count + ' regression(s) detected: ' + (data.regressions || []).join(", ") + '</div>';
+  }
+  regressionResults.innerHTML = html;
+}
+
+function renderRadarChart(currentScores, baselineScores, currentLabel, baselineLabel) {
+  if (!radarChartEl) return;
+  var keys = Object.keys(currentScores);
+  if (keys.length < 3) {
+    radarChartEl.innerHTML = '<p class="empty-state-text">Need at least 3 metrics for radar chart.</p>';
+    return;
+  }
+  var W = 400, H = 400, CX = W / 2, CY = H / 2, R = 140;
+  var n = keys.length;
+  var angleStep = (2 * Math.PI) / n;
+
+  function polar(i, val) {
+    var angle = -Math.PI / 2 + i * angleStep;
+    return { x: CX + R * val * Math.cos(angle), y: CY + R * val * Math.sin(angle) };
+  }
+
+  var maxVal = 0;
+  keys.forEach(function(k) {
+    if (currentScores[k] > maxVal) maxVal = currentScores[k];
+    if (baselineScores[k] > maxVal) maxVal = baselineScores[k];
+  });
+  if (maxVal === 0) maxVal = 1;
+
+  var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;margin:auto;">';
+
+  // Grid rings
+  [0.25, 0.5, 0.75, 1.0].forEach(function(frac) {
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var p = polar(i, frac);
+      pts.push(p.x.toFixed(1) + "," + p.y.toFixed(1));
+    }
+    svg += '<polygon points="' + pts.join(" ") + '" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>';
+  });
+
+  // Axis lines + labels
+  keys.forEach(function(k, i) {
+    var p = polar(i, 1.0);
+    svg += '<line x1="' + CX + '" y1="' + CY + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) + '" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>';
+    var lp = polar(i, 1.15);
+    svg += '<text x="' + lp.x.toFixed(1) + '" y="' + lp.y.toFixed(1) + '" fill="rgba(255,255,255,0.5)" font-size="10" text-anchor="middle" font-family="var(--font-sans)">' + escapeHtml(k) + '</text>';
+  });
+
+  // Baseline polygon
+  var basePts = [];
+  keys.forEach(function(k, i) {
+    var p = polar(i, (baselineScores[k] || 0) / maxVal);
+    basePts.push(p.x.toFixed(1) + "," + p.y.toFixed(1));
+  });
+  svg += '<polygon points="' + basePts.join(" ") + '" fill="rgba(255,209,102,0.1)" stroke="var(--warning)" stroke-width="1.5" opacity="0.7"/>';
+
+  // Current polygon
+  var curPts = [];
+  keys.forEach(function(k, i) {
+    var p = polar(i, (currentScores[k] || 0) / maxVal);
+    curPts.push(p.x.toFixed(1) + "," + p.y.toFixed(1));
+  });
+  svg += '<polygon points="' + curPts.join(" ") + '" fill="rgba(128,128,255,0.15)" stroke="var(--highlight)" stroke-width="2"/>';
+
+  // Legend
+  svg += '<rect x="10" y="10" width="10" height="10" fill="var(--warning)" opacity="0.7"/>';
+  svg += '<text x="24" y="19" fill="rgba(255,255,255,0.6)" font-size="10" font-family="var(--font-sans)">' + escapeHtml(baselineLabel) + '</text>';
+  svg += '<rect x="10" y="26" width="10" height="10" fill="var(--highlight)"/>';
+  svg += '<text x="24" y="35" fill="rgba(255,255,255,0.6)" font-size="10" font-family="var(--font-sans)">' + escapeHtml(currentLabel) + '</text>';
+
+  svg += '</svg>';
+  radarChartEl.innerHTML = svg;
+}
+
+if (paretoCategoryFilter) {
+  paretoCategoryFilter.addEventListener("change", function() {
+    fetchParetoData();
+  });
+}
+
+if (regCompareBtn) {
+  regCompareBtn.onclick = fetchRegression;
+}
+
+// --- Custom Eval Builder ---
+var evalBuilderModal = document.getElementById("evalBuilderModal");
+var evalBuilderForm = document.getElementById("evalBuilderForm");
+var evalTestCases = document.getElementById("evalTestCases");
+var openEvalBuilderBtn = document.getElementById("openEvalBuilderBtn");
+var cancelEvalBtn = document.getElementById("cancelEvalBtn");
+var addTestCaseBtn = document.getElementById("addTestCaseBtn");
+
+function openEvalBuilder() {
+  if (evalBuilderModal) {
+    if (evalTestCases) evalTestCases.innerHTML = "";
+    evalBuilderModal.classList.add("active");
+    var nameInput = document.getElementById("evalName");
+    if (nameInput) nameInput.focus();
+    addTestCaseRow();
+  }
+}
+
+function closeEvalBuilder() {
+  if (evalBuilderModal) {
+    evalBuilderModal.classList.remove("active");
+    if (evalBuilderForm) evalBuilderForm.reset();
+    if (evalTestCases) evalTestCases.innerHTML = "";
+  }
+}
+
+function addTestCaseRow() {
+  if (!evalTestCases) return;
+  var row = document.createElement("div");
+  row.className = "eval-test-case-row";
+  row.innerHTML = '<input type="text" class="mac-input eval-tc-prompt" placeholder="Prompt" style="margin-bottom:4px;">' +
+    '<input type="text" class="mac-input eval-tc-expected" placeholder="Expected (optional)" style="margin-bottom:4px;">' +
+    '<button type="button" class="mac-btn eval-tc-remove" style="font-size:10px; padding:1px 6px;">✕</button>';
+  row.querySelector(".eval-tc-remove").onclick = function() { row.remove(); };
+  evalTestCases.appendChild(row);
+}
+
+function createEval() {
+  var name = document.getElementById("evalName").value.trim();
+  var evalType = document.getElementById("evalType").value;
+  var rubric = document.getElementById("evalRubric").value.trim();
+
+  var testCases = [];
+  var rows = evalTestCases.querySelectorAll(".eval-test-case-row");
+  rows.forEach(function(row) {
+    var prompt = row.querySelector(".eval-tc-prompt").value.trim();
+    if (prompt) {
+      testCases.push({
+        prompt: prompt,
+        expected: row.querySelector(".eval-tc-expected").value.trim() || undefined,
+      });
+    }
+  });
+
+  if (!name) { showToast("Name is required", "error"); return; }
+
+  fetch("/api/custom-evals", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: name, eval_type: evalType, rubric: rubric, test_cases: testCases }),
+  })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.status === "ok") {
+        showToast("Eval created: " + data.eval.name, "success");
+        closeEvalBuilder();
+        fetchEvalList();
+      } else {
+        showToast("Failed to create eval", "error");
+      }
+    })
+    .catch(function() { showToast("Failed to create eval", "error"); });
+}
+
+function fetchEvalList() {
+  fetch("/api/custom-evals")
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      renderEvalList(data.evals || []);
+    })
+    .catch(function() {});
+}
+
+function renderEvalList(evals) {
+  state.customEvals = evals;
+  var container = document.getElementById("evalTestCases");
+  // Show eval count in the sidebar button tooltip
+  var btn = document.getElementById("openEvalBuilderBtn");
+  if (btn) btn.title = "Custom Evals (" + evals.length + ")";
+}
+
+function runEval(evalId) {
+  fetch("/api/custom-evals/" + encodeURIComponent(evalId) + "/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "claude-sonnet-4-20250514" }),
+  })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.status === "ok") {
+        showToast("Eval complete. Score: " + (data.result.aggregate_score * 100).toFixed(1) + "%", "success");
+      } else {
+        showToast("Eval failed: " + (data.status || "unknown"), "error");
+      }
+    })
+    .catch(function() { showToast("Eval run failed", "error"); });
+}
+
+if (openEvalBuilderBtn) openEvalBuilderBtn.onclick = openEvalBuilder;
+if (cancelEvalBtn) cancelEvalBtn.onclick = closeEvalBuilder;
+if (addTestCaseBtn) addTestCaseBtn.onclick = addTestCaseRow;
+if (evalBuilderForm) {
+  evalBuilderForm.onsubmit = function(e) {
+    e.preventDefault();
+    createEval();
+  };
+}
+if (evalBuilderModal) {
+  evalBuilderModal.addEventListener("click", function(e) {
+    if (e.target === evalBuilderModal) closeEvalBuilder();
+  });
+}
+
+// --- Prompt Playground ---
+var pgRunBtn = document.getElementById("pgRunBtn");
+
+function runPlayground() {
+  var prompt = document.getElementById("pgPrompt").value.trim();
+  var modelA = document.getElementById("pgModelA").value;
+  var modelB = document.getElementById("pgModelB").value;
+  var temperature = parseFloat(document.getElementById("pgTemp").value) || 0.7;
+  var maxTokens = parseInt(document.getElementById("pgMaxTokens").value) || 1024;
+
+  if (!prompt) { showToast("Enter a prompt first", "error"); return; }
+
+  document.getElementById("pgResponseA").textContent = "Loading...";
+  document.getElementById("pgResponseB").textContent = "Loading...";
+  document.getElementById("pgLatencyA").textContent = "";
+  document.getElementById("pgLatencyB").textContent = "";
+  document.getElementById("pgCostA").textContent = "";
+  document.getElementById("pgCostB").textContent = "";
+  document.getElementById("pgLabelA").textContent = modelA;
+  document.getElementById("pgLabelB").textContent = modelB;
+
+  fetch("/api/playground/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: prompt, models: [modelA, modelB], temperature: temperature, max_tokens: maxTokens }),
+  })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.status === "ok" && data.results) {
+        var results = data.results;
+        if (results[0]) {
+          document.getElementById("pgResponseA").textContent = results[0].response || "(empty)";
+          document.getElementById("pgLatencyA").textContent = (results[0].latency_ms || 0).toFixed(0) + "ms";
+          document.getElementById("pgCostA").textContent = "Cost: $" + (results[0].cost || 0).toFixed(4) + " | Tokens: " + (results[0].tokens_in || 0) + " in / " + (results[0].tokens_out || 0) + " out";
+        }
+        if (results[1]) {
+          document.getElementById("pgResponseB").textContent = results[1].response || "(empty)";
+          document.getElementById("pgLatencyB").textContent = (results[1].latency_ms || 0).toFixed(0) + "ms";
+          document.getElementById("pgCostB").textContent = "Cost: $" + (results[1].cost || 0).toFixed(4) + " | Tokens: " + (results[1].tokens_in || 0) + " in / " + (results[1].tokens_out || 0) + " out";
+        }
+      } else {
+        showToast("Playground run failed", "error");
+      }
+    })
+    .catch(function() { showToast("Playground run failed", "error"); });
+}
+
+if (pgRunBtn) pgRunBtn.onclick = runPlayground;
+
+// --- Production Monitor ---
+var monRefreshBtn = document.getElementById("monRefreshBtn");
+
+function fetchMonitorData() {
+  fetch("/api/monitor/summary")
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var el = document.getElementById("monitorSummary");
+      if (!el) return;
+      if (data.status !== "ok") {
+        el.innerHTML = '<p class="empty-state-text">Failed to load monitor data.</p>';
+        return;
+      }
+      el.innerHTML = '<div class="metrics-row">' +
+        '<div class="metric"><span class="metric-label">Events</span><span class="metric-val">' + (data.total_events || 0) + '</span></div>' +
+        '<div class="metric"><span class="metric-label">Alerts</span><span class="metric-val">' + (data.total_alerts || 0) + '</span></div>' +
+        '<div class="metric"><span class="metric-label">Models</span><span class="metric-val">' + (data.models_tracked || []).length + '</span></div>' +
+        '<div class="metric"><span class="metric-label">Metrics</span><span class="metric-val">' + (data.metrics_tracked || []).length + '</span></div>' +
+        '</div>';
+    })
+    .catch(function() {
+      var el = document.getElementById("monitorSummary");
+      if (el) el.innerHTML = '<p class="empty-state-text">Failed to load monitor data.</p>';
+    });
+
+  fetch("/api/monitor/alerts")
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var el = document.getElementById("monitorAlerts");
+      if (!el) return;
+      var alerts = data.alerts || [];
+      if (alerts.length === 0) {
+        el.innerHTML = '<p class="empty-state-text">No alerts.</p>';
+        return;
+      }
+      var html = "";
+      alerts.forEach(function(a) {
+        var sevClass = a.severity === "critical" ? "mon-alert-critical" : "mon-alert-warning";
+        html += '<div class="mac-list-item ' + sevClass + '">' +
+          '<div class="item-header"><span class="item-title">' + escapeHtml(a.model || "") + ' / ' + escapeHtml(a.metric || "") + '</span>' +
+          '<span class="item-badge">' + escapeHtml(a.severity || "") + '</span></div>' +
+          '<p class="item-desc">Value: ' + (a.value || 0).toFixed(4) + ' | Mean: ' + (a.mean || 0).toFixed(4) + ' | Z-score: ' + (a.z_score || 0).toFixed(2) + ' (' + escapeHtml(a.direction || "") + ')</p>' +
+          '</div>';
+      });
+      el.innerHTML = html;
+    })
+    .catch(function() {});
+
+  fetch("/api/monitor/rolling")
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var el = document.getElementById("monitorChart");
+      if (!el) return;
+      var avgs = data.averages || {};
+      var keys = Object.keys(avgs);
+      if (keys.length === 0) {
+        el.innerHTML = '<p class="empty-state-text">No data yet. Send webhooks to /api/monitor/webhook to start tracking.</p>';
+        return;
+      }
+      var W = 600, H = 250, PAD = 40;
+      var svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;margin:auto;">';
+      var colors = ["var(--highlight)", "var(--positive)", "var(--warning)", "var(--accent)", "#A078FF"];
+      var ci = 0;
+      keys.forEach(function(k) {
+        var series = avgs[k].time_series || [];
+        if (series.length < 2) return;
+        var maxV = Math.max.apply(null, series.map(function(s) { return s.value; })) || 1;
+        var color = colors[ci % colors.length]; ci++;
+        var pts = series.map(function(s, i) {
+          var x = PAD + (i / (series.length - 1)) * (W - PAD * 2);
+          var y = H - PAD - (s.value / maxV) * (H - PAD * 2);
+          return x.toFixed(1) + "," + y.toFixed(1);
+        });
+        svg += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + color + '" stroke-width="1.5" opacity="0.8"/>';
+        svg += '<text x="' + (W - PAD + 4) + '" y="' + pts[pts.length - 1].split(",")[1] + '" fill="' + color + '" font-size="9" font-family="var(--font-mono)">' + escapeHtml(k) + '</text>';
+      });
+      svg += '</svg>';
+      el.innerHTML = svg;
+    })
+    .catch(function() {});
+}
+
+if (monRefreshBtn) monRefreshBtn.onclick = fetchMonitorData;
 
 // --- Boot ---
 loadRuns();

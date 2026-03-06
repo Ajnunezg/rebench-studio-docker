@@ -1,0 +1,24 @@
+name: RebenchStudioMac
+options:
+  bundleIdPrefix: com.ajnunezg
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  RebenchStudioMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    info:
+      path: Info.plist
+      properties:
+        LSMinimumSystemVersion: "14.0"
+        NSPrincipalClass: NSApplication
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true # Allow connecting to local http server
+    settings:
+      base:
+        INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Rebench"
+        DEVELOPMENT_TEAM: "" # Set to none or yours if needed
+        SWIFT_VERSION: "5.9"

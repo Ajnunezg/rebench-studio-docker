@@ -1200,6 +1200,141 @@ button:focus:not(:focus-visible),
 .bench-cat-agentic { background: rgba(244, 91, 105, 0.2); color: var(--accent); border-color: rgba(244, 91, 105, 0.3); }
 .bench-cat-tool_use { background: rgba(160, 120, 255, 0.2); color: #A078FF; border-color: rgba(160, 120, 255, 0.3); }
 
+/* Analysis — Pareto Chart */
+.pareto-chart-area {
+  padding: 20px;
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Analysis — Regression Table */
+.regression-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 16px;
+}
+
+.regression-table thead th {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.regression-table tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--stroke-light);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.reg-positive {
+  color: var(--positive) !important;
+  font-weight: 600;
+}
+
+.reg-negative {
+  color: var(--accent) !important;
+  font-weight: 600;
+}
+
+.reg-neutral {
+  color: var(--text-tertiary) !important;
+}
+
+.reg-warning {
+  margin: 12px 16px;
+  padding: 8px 12px;
+  background: rgba(244, 91, 105, 0.1);
+  color: var(--accent);
+  border-radius: 6px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Monitor Alerts */
+.mon-alert-warning {
+  border-left: 3px solid var(--warning);
+}
+
+.mon-alert-critical {
+  border-left: 3px solid var(--accent);
+  background: rgba(244, 91, 105, 0.05);
+}
+
+.monitor-summary {
+  padding: 0;
+}
+
+/* Custom Eval Builder */
+.eval-test-case-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.eval-test-case-row .mac-input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.eval-tc-remove {
+  flex-shrink: 0;
+}
+
+/* Prompt Playground */
+.pg-dual-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.pg-response-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.pg-response-panel .terminal-content {
+  flex: 1;
+  min-height: 200px;
+}
+
+.pg-latency-badge {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--highlight);
+  padding: 1px 6px;
+  background: rgba(128, 128, 255, 0.1);
+  border-radius: 4px;
+}
+
+.pg-cost-line {
+  padding: 6px 16px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-tertiary);
+  border-top: 1px solid var(--stroke-light);
+}
+
+@media (max-width: 900px) {
+  .pg-dual-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Responsive adjustments */
 @media (max-width: 900px) {
   .two-col {

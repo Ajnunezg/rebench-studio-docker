@@ -1,0 +1,9 @@
+# Requirements for {AGENT_NAME}
+#
+# Core dependency: Anthropic Python SDK for Claude API access.
+anthropic>=0.39.0
+
+# Optional dependencies (uncomment as needed):
+# tenacity>=8.2.0          # Retry logic for API calls
+# pydantic>=2.0            # Structured data validation
+# tiktoken>=0.5.0          # Token counting for cost estimation

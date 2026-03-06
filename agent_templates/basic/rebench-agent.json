@@ -1,0 +1,6 @@
+{
+  "name": "{AGENT_NAME}",
+  "entry_point": "python3 agent.py",
+  "install_command": "pip install -r requirements.txt",
+  "args_template": "--model {model} --workers {workers} --output-jsonl {output_jsonl} --run-id {run_id} --results-root {results_root}"
+}

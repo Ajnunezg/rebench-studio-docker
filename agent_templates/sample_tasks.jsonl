@@ -1,0 +1,5 @@
+{"instance_id": "test__hello-world-001", "task": "Write a function that returns 'hello world'", "repo": "test/hello-world", "base_commit": "abc123"}
+{"instance_id": "test__fizzbuzz-002", "task": "Implement fizzbuzz for numbers 1-100", "repo": "test/fizzbuzz", "base_commit": "def456"}
+{"instance_id": "test__sort-003", "task": "Implement quicksort", "repo": "test/sort", "base_commit": "ghi789"}
+{"instance_id": "test__parse-004", "task": "Parse a CSV file into a list of dicts", "repo": "test/parse", "base_commit": "jkl012"}
+{"instance_id": "test__api-005", "task": "Create a REST endpoint that returns user data", "repo": "test/api", "base_commit": "mno345"}
