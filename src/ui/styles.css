@@ -1,7 +1,6 @@
 :root {
   /* Agnos Theme Tokens (from Theme.swift) */
   --bg-top: #080B12;
-  --bg-bottom: #0E1420;
   
   --surface: rgba(255, 255, 255, 0.06);
   --surface-strong: rgba(255, 255, 255, 0.10);
@@ -14,7 +13,6 @@
   
   --stroke: rgba(255, 255, 255, 0.10);
   --stroke-light: rgba(255, 255, 255, 0.06);
-  --stroke-focus: rgba(255, 255, 255, 0.20);
   
   --accent: #F45B69;
   --highlight: #8080FF;
@@ -168,12 +166,11 @@ body {
   padding: 8px 10px;
   border-radius: 8px;
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   width: 100%;
   text-align: left;
   cursor: pointer;
   color: var(--text-primary);
-  margin-bottom: 2px;
 }
 
 .run-row:hover:not(.active) {
@@ -182,8 +179,14 @@ body {
 
 .run-row.active {
   background: var(--highlight);
+  border-color: rgba(128, 128, 255, 0.6);
   color: #fff;
   box-shadow: 0 2px 8px rgba(128, 128, 255, 0.4);
+}
+
+.run-row.focused {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .run-row.active .run-subtitle,
@@ -251,13 +254,15 @@ body {
 }
 
 .main-toolbar {
-  height: 52px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
   border-bottom: 1px solid var(--stroke-light);
   flex-shrink: 0;
+  flex-wrap: wrap;
+  overflow: hidden;
 }
 
 .toolbar-left {
@@ -320,7 +325,10 @@ body {
 }
 
 .hidden {
-  display: none !important;
+  display: none;
+}
+div.hidden, main .hidden, aside .hidden {
+  display: none;
 }
 
 /* Layout Grid */
@@ -680,6 +688,102 @@ body {
   cursor: not-allowed;
 }
 
+/* Extracted inline styles */
+.empty-state-text {
+  color: var(--text-tertiary);
+  font-size: 13px;
+  text-align: center;
+  padding: 20px;
+}
+
+.two-column-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sidebar-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Sidebar sparkline */
+.sidebar-sparkline {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.sidebar-sparkline svg {
+  display: block;
+}
+
+.run-row:hover .sidebar-sparkline,
+.run-row.active .sidebar-sparkline {
+  opacity: 1;
+}
+
+/* Delete button in sidebar rows */
+.run-delete-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-tertiary);
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  display: none;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.run-row:hover .run-delete-btn {
+  display: grid;
+}
+
+.run-delete-btn:hover {
+  color: var(--accent);
+  background: rgba(244, 91, 105, 0.15);
+}
+
+/* Comparison overlay animation */
+.comparison-overlay {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.comparison-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Focus visible styles */
+button:focus-visible,
+.run-row:focus-visible,
+.mac-btn:focus-visible,
+.mac-icon-btn:focus-visible,
+.mac-input:focus-visible,
+.artifact-copy:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:focus:not(:focus-visible),
+.run-row:focus:not(:focus-visible),
+.mac-btn:focus:not(:focus-visible),
+.mac-icon-btn:focus:not(:focus-visible),
+.artifact-copy:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Pass-rate sparkline in leaderboard */
+.pass-rate-sparkline {
+  display: inline-block;
+  vertical-align: middle;
+}
+
 /* Responsive adjustments */
 @media (max-width: 900px) {
   .two-col {
@@ -693,5 +797,53 @@ body {
     height: 250px;
     border-right: none;
     border-bottom: 1px solid var(--stroke);
+  }
+  .main-toolbar {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    height: 200px;
+  }
+  .content-scroll {
+    padding: 12px;
+  }
+  .detail-grid {
+    gap: 12px;
+  }
+  .metrics-row {
+    gap: 12px;
+    padding: 12px;
+  }
+}
+
+@media (min-width: 1400px) {
+  .detail-grid {
+    max-width: 1400px;
+  }
+}
+
+/* Prefers reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .orb-1,
+  .orb-2 {
+    animation: none;
+    transition: none;
+  }
+
+  .status-dot.live {
+    box-shadow: none;
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

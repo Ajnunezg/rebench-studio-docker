@@ -23,8 +23,8 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="sidebar-toolbar">
-        <div style="display:flex; align-items:center; gap:8px;"><img src="/assets/rebench_icon.svg" alt="Rebench Logo" style="width: 20px; height: 20px; border-radius: 4px;" /><span class="sidebar-title">Rebench</span></div>
-        <div style="display:flex; gap:8px;">
+        <div class="sidebar-toolbar-group"><img src="/assets/rebench_icon.svg" alt="Rebench Logo" style="width: 20px; height: 20px; border-radius: 4px;" /><span class="sidebar-title">Rebench</span></div>
+        <div class="sidebar-toolbar-group">
           <button class="mac-icon-btn" id="refreshRuns" title="Refresh">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.92-10.28l3.08 2.71"/></svg>
           </button>
@@ -38,7 +38,7 @@
 
     <!-- Main Content -->
     <main class="main-content">
-      <div class="main-toolbar">
+      <div class="main-toolbar" role="toolbar" aria-label="Run actions">
         <div class="toolbar-left">
           <h1 class="toolbar-title" id="runTitle">Select a Run</h1>
           <span class="toolbar-subtitle" id="runMeta"></span>
@@ -65,7 +65,7 @@
 
           <div class="two-col">
             <!-- Left Column -->
-            <div style="display:flex; flex-direction:column; gap:24px;">
+            <div class="two-column-grid">
               <!-- Terminal -->
               <div class="terminal-panel">
                 <div class="terminal-header">
@@ -86,7 +86,7 @@
             </div>
 
             <!-- Right Column -->
-            <div style="display:flex; flex-direction:column; gap:24px;">
+            <div class="two-column-grid">
               <!-- Agent Output Parity -->
               <div class="glass-panel">
                 <div class="panel-header">
@@ -109,8 +109,11 @@
     </main>
   </div>
 
+  <!-- Comparison Overlay -->
+  <div class="comparison-overlay" id="comparisonOverlay" role="dialog" aria-modal="true" aria-label="Run Comparison"></div>
+
   <!-- macOS Sheet Modal -->
-  <div class="mac-sheet-overlay" id="launchModal">
+  <div class="mac-sheet-overlay" id="launchModal" role="dialog" aria-modal="true" aria-label="Launch Improvement Harness">
     <div class="mac-sheet" id="launchSheet">
       <div class="sheet-header">
         <h3>Launch Improvement Harness</h3>
@@ -144,7 +147,11 @@
         <span class="run-id"></span>
         <span class="run-subtitle"></span>
       </div>
+      <span class="sidebar-sparkline"></span>
       <span class="run-pill"></span>
+      <button class="run-delete-btn" type="button" title="Delete run" aria-label="Delete run">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+      </button>
     </button>
   </template>
 

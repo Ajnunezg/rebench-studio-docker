@@ -3,7 +3,15 @@ const state = {
   selectedRunId: "",
   currentRun: null,
   liveTimer: null,
+  focusIndex: -1,
 };
+
+// --- XSS protection ---
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
 
 // DOM refs matched to current index.html structure
 const runListEl = document.getElementById("runList");
@@ -88,6 +96,8 @@ function showToast(message, level) {
   if (existing) existing.remove();
   const el = document.createElement("div");
   el.className = "toast-msg";
+  el.setAttribute("role", "alert");
+  el.setAttribute("aria-live", "polite");
   el.style.cssText = `position:fixed;bottom:24px;right:24px;z-index:2000;padding:10px 16px;border-radius:8px;font-size:13px;max-width:400px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--stroke);animation:fadeIn 0.3s ease-out;`;
   if (level === "error") {
     el.style.background = "rgba(244, 91, 105, 0.2)";
@@ -101,24 +111,111 @@ function showToast(message, level) {
   setTimeout(() => el.remove(), 5000);
 }
 
+// --- Sidebar sparkline ---
+function renderSidebarSparkline(run) {
+  const history = run.pass_rate_history;
+  if (!Array.isArray(history) || history.length < 2) return "";
+  const w = 48, h = 14;
+  const points = history.slice(-10);
+  const max = Math.max(...points, 1);
+  const min = Math.min(...points, 0);
+  const range = max - min || 1;
+  const coords = points.map((val, i) => {
+    const x = (i / (points.length - 1)) * w;
+    const y = h - ((val - min) / range) * (h - 2) - 1;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const improving = points[points.length - 1] >= points[0];
+  const color = improving ? "var(--positive)" : "var(--accent)";
+  const lastCoord = coords[coords.length - 1].split(",");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" xmlns="http://www.w3.org/2000/svg"><polyline points="${coords.join(" ")}" stroke="${color}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${lastCoord[0]}" cy="${lastCoord[1]}" r="1.5" fill="${color}"/></svg>`;
+}
+
+// --- Pass-rate sparkline for leaderboard ---
+function renderPassRateSparkline(history) {
+  if (!Array.isArray(history) || history.length < 2) return "";
+  const w = 50, h = 16;
+  const points = history.slice(-10);
+  const max = Math.max(...points, 1);
+  const min = Math.min(...points, 0);
+  const range = max - min || 1;
+  const coords = points.map((val, i) => {
+    const x = (i / (points.length - 1)) * w;
+    const y = h - ((val - min) / range) * (h - 2) - 1;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const improving = points[points.length - 1] >= points[0];
+  const color = improving ? "#80FF80" : "#F45B69";
+  const lastCoord = coords[coords.length - 1].split(",");
+  return `<span class="pass-rate-sparkline"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" xmlns="http://www.w3.org/2000/svg"><polyline points="${coords.join(" ")}" stroke="${color}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${lastCoord[0]}" cy="${lastCoord[1]}" r="2" fill="${color}"/></svg></span>`;
+}
+
+// --- Delete run ---
+function deleteRun(runId, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+  if (!confirm(`Delete run "${runId}"? This cannot be undone.`)) return;
+  fetch(`/api/run/${encodeURIComponent(runId)}`, { method: "DELETE" })
+    .then((r) => r.json())
+    .then((data) => {
+      if (data.status === "ok" || data.status === "not_found") {
+        showToast(`Run ${runId} deleted`, "ok");
+        if (state.selectedRunId === runId) {
+          state.selectedRunId = "";
+          runDetail.classList.add("hidden");
+          emptyState.classList.remove("hidden");
+        }
+        loadRuns();
+      } else {
+        showToast(`Delete failed: ${data.status || "unknown error"}`, "error");
+      }
+    })
+    .catch((err) => {
+      showToast(`Delete error: ${err.message}`, "error");
+    });
+}
+
 // --- Sidebar run list ---
 function renderRunRows() {
   runListEl.innerHTML = "";
   if (!state.runs.length) {
-    runListEl.innerHTML = '<p style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:20px;">No runs discovered.</p>';
+    const p = document.createElement("p");
+    p.className = "empty-state-text";
+    p.textContent = "No runs discovered.";
+    runListEl.appendChild(p);
     return;
   }
   const template = document.getElementById("runRowTemplate");
-  state.runs.forEach((run) => {
+  state.runs.forEach((run, index) => {
     const row = template.content.firstElementChild.cloneNode(true);
     const provider = providerFromModel(run.model);
     row.dataset.runId = run.run_id;
-    row.className = `run-row${run.run_id === state.selectedRunId ? " active" : ""}`;
+    row.className = `run-row${run.run_id === state.selectedRunId ? " active" : ""}${index === state.focusIndex ? " focused" : ""}`;
     row.onclick = () => selectRun(run.run_id);
     setProvider(row.querySelector(".provider-badge"), provider);
     row.querySelector(".run-id").textContent = run.run_id;
     row.querySelector(".run-subtitle").textContent = `${run.model || "Unknown"} \u00b7 ${run.resolved_rebench_dataset || "swe-rebench"}`;
     row.querySelector(".run-pill").textContent = run.status || "unknown";
+
+    // Sidebar sparkline
+    const sparklineEl = row.querySelector(".sidebar-sparkline");
+    if (sparklineEl) {
+      const sparkHtml = renderSidebarSparkline(run);
+      if (sparkHtml) {
+        sparklineEl.innerHTML = sparkHtml;
+      } else {
+        sparklineEl.remove();
+      }
+    }
+
+    // Delete button
+    const deleteBtn = row.querySelector(".run-delete-btn");
+    if (deleteBtn) {
+      deleteBtn.addEventListener("click", (e) => deleteRun(run.run_id, e));
+    }
+
     runListEl.appendChild(row);
   });
 }
@@ -151,8 +248,9 @@ function renderArtifactTrail(run) {
     copyBtn.title = "Copy path";
     copyBtn.innerHTML = copySvg;
     copyBtn.addEventListener("click", () => {
-      navigator.clipboard.writeText(item.path);
-      showToast("Path copied", "ok");
+      navigator.clipboard.writeText(item.path)
+        .then(() => showToast("Path copied", "ok"))
+        .catch(() => showToast("Copy failed", "error"));
     });
 
     chip.append(labelSpan, pathSpan, copyBtn);
@@ -183,7 +281,10 @@ function renderSummary(run) {
   // Focus buckets
   focusBuckets.innerHTML = "";
   if (!focusGroups.length) {
-    focusBuckets.innerHTML = '<p style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:20px;">No focus buckets available.</p>';
+    const p = document.createElement("p");
+    p.className = "empty-state-text";
+    p.textContent = "No focus buckets available.";
+    focusBuckets.appendChild(p);
   } else {
     const bucketTpl = document.getElementById("bucketTemplate");
     focusGroups.forEach((bucket) => {
@@ -205,7 +306,10 @@ function renderSummary(run) {
   // Ranked tweaks
   agentOutput.innerHTML = "";
   if (!tweaks.length) {
-    agentOutput.innerHTML = '<p style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:20px;">No ranked tweaks received yet.</p>';
+    const p = document.createElement("p");
+    p.className = "empty-state-text";
+    p.textContent = "No ranked tweaks received yet.";
+    agentOutput.appendChild(p);
   } else {
     const tweakTpl = document.getElementById("tweakTemplate");
     tweaks.slice(0, 18).forEach((entry) => {
@@ -229,7 +333,10 @@ function renderSummary(run) {
   packetPreview.innerHTML = "";
   const packets = Array.isArray(run.packet_preview) ? run.packet_preview : [];
   if (!packets.length) {
-    packetPreview.innerHTML = '<p style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:20px;">No packet previews.</p>';
+    const p = document.createElement("p");
+    p.className = "empty-state-text";
+    p.textContent = "No packet previews.";
+    packetPreview.appendChild(p);
   } else {
     const packetTpl = document.getElementById("packetTemplate");
     packets.slice(0, 12).forEach((packet) => {
@@ -243,12 +350,15 @@ function renderSummary(run) {
   }
 }
 
-// --- Live stream polling ---
+// --- Live stream polling (race-condition safe) ---
 function renderLive() {
   if (!state.selectedRunId) return;
-  fetch(`/api/live/${encodeURIComponent(state.selectedRunId)}`)
+  const targetRunId = state.selectedRunId;
+  fetch(`/api/live/${encodeURIComponent(targetRunId)}`)
     .then((r) => r.json())
     .then((payload) => {
+      // Guard: only apply if still viewing the same run
+      if (state.selectedRunId !== targetRunId) return;
       if (!payload || payload.status !== "ok") {
         dmuxStream.textContent = `Live status: ${payload?.status || "failed"}`;
         if (streamStatusText) streamStatusText.textContent = "Offline";
@@ -262,6 +372,7 @@ function renderLive() {
       }
     })
     .catch((err) => {
+      if (state.selectedRunId !== targetRunId) return;
       dmuxStream.textContent = `Live error: ${err.message}`;
       if (streamStatusText) streamStatusText.textContent = "Error";
     });
@@ -291,7 +402,8 @@ function selectRun(runId) {
       clearInterval(state.liveTimer);
       runDetail.classList.add("hidden");
       emptyState.classList.remove("hidden");
-      emptyState.querySelector("p").textContent = `Unable to load run: ${err.message}`;
+      const emptyP = emptyState.querySelector("p");
+      if (emptyP) emptyP.textContent = `Unable to load run: ${escapeHtml(err.message)}`;
       setGlobalStatus("Offline", "idle");
       state.selectedRunId = "";
       renderRunRows();
@@ -319,7 +431,12 @@ function loadRuns() {
     })
     .catch((err) => {
       state.runs = [];
-      runListEl.innerHTML = `<p style="color:var(--warning);font-size:13px;text-align:center;padding:20px;">Failed to load runs: ${err.message}</p>`;
+      runListEl.innerHTML = "";
+      const p = document.createElement("p");
+      p.className = "empty-state-text";
+      p.style.color = "var(--warning)";
+      p.textContent = `Failed to load runs: ${err.message}`;
+      runListEl.appendChild(p);
       setGlobalStatus("Error loading runs", "idle");
       emptyState.classList.remove("hidden");
       runDetail.classList.add("hidden");
@@ -329,7 +446,75 @@ function loadRuns() {
 
 refreshRunsBtn.onclick = loadRuns;
 
+// --- Focus navigation (j/k keyboard, optimized) ---
+function moveFocus(delta) {
+  if (!state.runs.length) return;
+  const rows = runListEl.querySelectorAll(".run-row");
+  if (!rows.length) return;
+
+  // Remove focused from previous
+  const prevRow = rows[state.focusIndex];
+  if (prevRow) prevRow.classList.remove("focused");
+
+  // Compute new index
+  if (state.focusIndex < 0) {
+    state.focusIndex = delta > 0 ? 0 : state.runs.length - 1;
+  } else {
+    state.focusIndex = Math.max(0, Math.min(state.runs.length - 1, state.focusIndex + delta));
+  }
+
+  // Add focused to new
+  const newRow = rows[state.focusIndex];
+  if (newRow) {
+    newRow.classList.add("focused");
+    newRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+function selectFocused() {
+  if (state.focusIndex >= 0 && state.focusIndex < state.runs.length) {
+    selectRun(state.runs[state.focusIndex].run_id);
+  }
+}
+
+// --- Focus trap for modals ---
+function trapFocus(element) {
+  const focusableSelector = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function handleKeyDown(e) {
+    if (e.key !== "Tab") return;
+    const focusable = Array.from(element.querySelectorAll(focusableSelector)).filter(el => el.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey) {
+      if (document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else {
+      if (document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
+
+  element.addEventListener("keydown", handleKeyDown);
+  // Focus first focusable element
+  requestAnimationFrame(() => {
+    const focusable = element.querySelectorAll(focusableSelector);
+    if (focusable.length) focusable[0].focus();
+  });
+
+  return function cleanup() {
+    element.removeEventListener("keydown", handleKeyDown);
+  };
+}
+
 // --- Modal (macOS sheet style, uses .active class) ---
+let modalFocusTrapCleanup = null;
+
 function generateRunId() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, "0");
@@ -339,10 +524,18 @@ function generateRunId() {
 function openModal() {
   runIdInput.value = generateRunId();
   launchModal.classList.add("active");
+  const sheet = document.getElementById("launchSheet");
+  if (sheet) {
+    modalFocusTrapCleanup = trapFocus(sheet);
+  }
 }
 
 function closeModal() {
   launchModal.classList.remove("active");
+  if (modalFocusTrapCleanup) {
+    modalFocusTrapCleanup();
+    modalFocusTrapCleanup = null;
+  }
 }
 
 openLaunchModalBtn.onclick = openModal;
@@ -352,9 +545,55 @@ launchModal.onclick = (e) => {
   if (e.target === launchModal) closeModal();
 };
 
+// --- Keyboard shortcuts ---
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeModal();
+
+  // Don't intercept when typing in inputs
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+
+  if (e.key === "j") {
+    e.preventDefault();
+    moveFocus(1);
+  } else if (e.key === "k") {
+    e.preventDefault();
+    moveFocus(-1);
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    selectFocused();
+  } else if (e.key === "n") {
+    e.preventDefault();
+    openModal();
+  } else if (e.key === "r") {
+    e.preventDefault();
+    loadRuns();
+  }
 });
+
+// --- Poll-until-visible after launch ---
+function pollForRun(runId, attempts, delay) {
+  if (attempts <= 0) {
+    showToast(`Run ${runId} not yet visible`, "error");
+    return;
+  }
+  fetch("/api/runs")
+    .then((r) => r.json())
+    .then((payload) => {
+      const runs = Array.isArray(payload.runs) ? payload.runs : [];
+      const found = runs.find((r) => r.run_id === runId);
+      if (found) {
+        state.runs = runs;
+        renderRunRows();
+        selectRun(runId);
+      } else {
+        setTimeout(() => pollForRun(runId, attempts - 1, delay), delay);
+      }
+    })
+    .catch(() => {
+      setTimeout(() => pollForRun(runId, attempts - 1, delay), delay);
+    });
+}
 
 launchForm.onsubmit = (e) => {
   e.preventDefault();
@@ -376,13 +615,14 @@ launchForm.onsubmit = (e) => {
       if (data.status === "ok") {
         closeModal();
         showToast(`Run ${runId} launched`, "ok");
-        setTimeout(() => { loadRuns(); selectRun(runId); }, 1000);
+        // Poll until the run appears instead of hardcoded delay
+        pollForRun(runId, 10, 500);
       } else {
-        showToast(`Failed to start run: ${data.error || data.status}`, "error");
+        showToast(`Failed to start run: ${escapeHtml(data.error || data.status)}`, "error");
       }
     })
     .catch((err) => {
-      showToast(`Error: ${err.message}`, "error");
+      showToast(`Error: ${escapeHtml(err.message)}`, "error");
     })
     .finally(() => {
       submitLaunchBtn.disabled = false;
