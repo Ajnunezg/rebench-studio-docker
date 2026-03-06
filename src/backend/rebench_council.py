@@ -52,21 +52,9 @@ def _as_bool(value: Any) -> bool:
 
 
 def _row_solved(row: dict[str, Any]) -> bool | None:
-    for key in ("resolved", "solved", "success"):
-        if key not in row:
-            continue
-        value = row.get(key)
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, (int, float)):
-            return bool(value)
-        if isinstance(value, str):
-            lowered = value.strip().lower()
-            if lowered in {"true", "1", "yes", "pass", "passed", "success", "solved"}:
-                return True
-            if lowered in {"false", "0", "no", "fail", "failed", "error", "unsolved"}:
-                return False
-    return None
+    # Delegate to canonical shared utility.
+    from solved_utils import row_solved
+    return row_solved(row)
 
 
 def _tool_pathology(tool_call_count: int, tool_result_count: int) -> bool:
@@ -374,6 +362,37 @@ def _council_output_schema() -> dict[str, Any]:
     }
 
 
+def _validate_council_plan(plan_data: Any) -> list[str]:
+    """Validate a council plan structure.
+
+    Returns a list of error strings. Empty list means valid.
+    """
+    errors: list[str] = []
+    if not isinstance(plan_data, dict):
+        errors.append("plan_data must be a dict")
+        return errors
+
+    ranked_tweaks = plan_data.get("ranked_tweaks")
+    if ranked_tweaks is None:
+        errors.append("missing required key 'ranked_tweaks'")
+        return errors
+    if not isinstance(ranked_tweaks, list):
+        errors.append("'ranked_tweaks' must be a list")
+        return errors
+
+    for idx, tweak in enumerate(ranked_tweaks):
+        prefix = f"ranked_tweaks[{idx}]"
+        if not isinstance(tweak, dict):
+            errors.append(f"{prefix}: must be a dict")
+            continue
+        if "title" not in tweak:
+            errors.append(f"{prefix}: missing required key 'title'")
+        if "impacted_module" not in tweak:
+            errors.append(f"{prefix}: missing required key 'impacted_module'")
+
+    return errors
+
+
 def _render_prompt(
     *,
     run_id: str,
@@ -435,9 +454,6 @@ def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("w", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=True) + "\n")
-
-
-def build_implementation_prompt(plan_path: Path, prompt_path: Path) -> str:
 
 
 def build_implementation_prompt(plan_path: Path) -> str:

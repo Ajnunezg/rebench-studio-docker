@@ -56,7 +56,16 @@
         </div>
 
         <div id="runDetail" class="detail-grid hidden">
-          
+
+          <!-- Tab Bar -->
+          <div class="tab-bar">
+            <button class="tab-btn active" id="tabOverview" type="button">Overview</button>
+            <button class="tab-btn" id="tabCouncil" type="button">Council</button>
+          </div>
+
+          <!-- Overview Tab Content -->
+          <div id="overviewTab">
+
           <!-- Hero Panel -->
           <div class="glass-panel">
             <div class="metrics-row" id="summaryGrid"></div>
@@ -104,6 +113,20 @@
               </div>
             </div>
           </div>
+
+          </div><!-- /overviewTab -->
+
+          <!-- Council Tab Content -->
+          <div id="councilTab" class="hidden">
+            <div class="glass-panel">
+              <div class="panel-header">
+                <span class="panel-title">Council Replay Timeline</span>
+                <span class="council-summary" id="councilSummary"></span>
+              </div>
+              <div class="council-swimlanes" id="councilSwimlanes"></div>
+            </div>
+          </div>
+
         </div>
       </div>
     </main>
