@@ -4,6 +4,10 @@ const state = {
   currentRun: null,
   liveTimer: null,
   councilData: null,
+  leaderboardVisible: false,
+  leaderboardData: null,
+  leaderboardSortField: "pass_rate",
+  leaderboardSortDir: "desc",
 };
 
 // XSS-safe HTML escaping
@@ -282,6 +286,13 @@ function selectRun(runId) {
     clearInterval(state.liveTimer);
     state.liveTimer = null;
   }
+  // Hide leaderboard if visible
+  state.leaderboardVisible = false;
+  var lbPanel = document.getElementById("leaderboardPanel");
+  var lbToggle = document.getElementById("leaderboardToggle");
+  if (lbPanel) lbPanel.classList.add("hidden");
+  if (lbToggle) lbToggle.classList.remove("active");
+
   setGlobalStatus("Loading run...", "idle");
   fetch(`/api/run?id=${encodeURIComponent(runId)}`)
     .then((r) => r.json())
@@ -542,6 +553,314 @@ function renderCouncilReplay(data) {
 
     row.append(label, deltaEl, cellsContainer, badge);
     councilSwimlanes.appendChild(row);
+  });
+}
+
+// --- Cost Sparkline ---
+function renderCostSparkline(history) {
+  if (!Array.isArray(history) || history.length < 2) return "";
+  const values = history.map(function(h) { return h.cost_per_resolved; });
+  const W = 60, H = 20;
+  const minV = Math.min.apply(null, values);
+  const maxV = Math.max.apply(null, values);
+  const range = maxV - minV || 1;
+
+  const points = values.map(function(v, i) {
+    const x = (i / (values.length - 1)) * W;
+    const y = H - ((v - minV) / range) * H;
+    return x.toFixed(1) + "," + y.toFixed(1);
+  });
+
+  // Green if trending down (improving), red/highlight if up
+  var trending = values[values.length - 1] <= values[0] ? "down" : "up";
+  var strokeColor = trending === "down" ? "var(--positive)" : "var(--accent)";
+
+  var lastX = (W).toFixed(1);
+  var lastY = (H - ((values[values.length - 1] - minV) / range) * H).toFixed(1);
+
+  return '<svg class="cost-sparkline" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">'
+    + '<polyline points="' + escapeHtml(points.join(" ")) + '" fill="none" stroke="' + strokeColor + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<circle cx="' + lastX + '" cy="' + lastY + '" r="2" fill="' + strokeColor + '"/>'
+    + '</svg>';
+}
+
+// --- Leaderboard ---
+const leaderboardToggle = document.getElementById("leaderboardToggle");
+const leaderboardPanel = document.getElementById("leaderboardPanel");
+const leaderboardBody = document.getElementById("leaderboardBody");
+const leaderboardEmpty = document.getElementById("leaderboardEmpty");
+const lbSuiteFilter = document.getElementById("lbSuiteFilter");
+const leaderboardTable = document.getElementById("leaderboardTable");
+
+function toggleLeaderboard() {
+  state.leaderboardVisible = !state.leaderboardVisible;
+  if (leaderboardToggle) leaderboardToggle.classList.toggle("active", state.leaderboardVisible);
+
+  if (state.leaderboardVisible) {
+    // Hide run detail, show leaderboard
+    if (runDetail) runDetail.classList.add("hidden");
+    if (emptyState) emptyState.classList.add("hidden");
+    if (leaderboardPanel) leaderboardPanel.classList.remove("hidden");
+    fetchLeaderboard();
+  } else {
+    // Hide leaderboard, restore previous view
+    if (leaderboardPanel) leaderboardPanel.classList.add("hidden");
+    if (state.selectedRunId) {
+      if (runDetail) runDetail.classList.remove("hidden");
+    } else {
+      if (emptyState) emptyState.classList.remove("hidden");
+    }
+  }
+}
+
+function fetchLeaderboard() {
+  var suite = lbSuiteFilter ? lbSuiteFilter.value : "";
+  var url = "/api/leaderboard" + (suite ? "?suite=" + encodeURIComponent(suite) : "");
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.status !== "ok") {
+        showLeaderboardEmpty();
+        return;
+      }
+      state.leaderboardData = data;
+      // Populate suite filter
+      if (lbSuiteFilter && data.suites) {
+        var current = lbSuiteFilter.value;
+        lbSuiteFilter.innerHTML = '<option value="">All Suites</option>';
+        data.suites.forEach(function(s) {
+          var opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          if (s === current) opt.selected = true;
+          lbSuiteFilter.appendChild(opt);
+        });
+      }
+      renderLeaderboard(data.entries || []);
+    })
+    .catch(function() {
+      showLeaderboardEmpty();
+    });
+}
+
+function showLeaderboardEmpty() {
+  if (leaderboardBody) leaderboardBody.innerHTML = "";
+  if (leaderboardEmpty) leaderboardEmpty.classList.remove("hidden");
+  if (leaderboardTable) leaderboardTable.querySelector("thead").style.display = "none";
+}
+
+function renderLeaderboard(entries) {
+  if (!leaderboardBody) return;
+
+  if (!entries.length) {
+    showLeaderboardEmpty();
+    return;
+  }
+
+  if (leaderboardEmpty) leaderboardEmpty.classList.add("hidden");
+  if (leaderboardTable) leaderboardTable.querySelector("thead").style.display = "";
+
+  // Sort entries client-side based on current sort
+  var sorted = entries.slice();
+  var field = state.leaderboardSortField;
+  var asc = state.leaderboardSortDir === "asc";
+  sorted.sort(function(a, b) {
+    var cmp = 0;
+    if (field === "agent") {
+      cmp = (a.agent || "").localeCompare(b.agent || "");
+    } else if (field === "model") {
+      cmp = (a.model || "").localeCompare(b.model || "");
+    } else if (field === "pass_rate") {
+      cmp = (a.pass_rate || 0) - (b.pass_rate || 0);
+    } else if (field === "resolved") {
+      cmp = (a.resolved || 0) - (b.resolved || 0);
+    } else if (field === "cost_per_resolved") {
+      var aCost = a.cost_per_resolved != null ? a.cost_per_resolved : 999999;
+      var bCost = b.cost_per_resolved != null ? b.cost_per_resolved : 999999;
+      cmp = aCost - bCost;
+    } else if (field === "date") {
+      cmp = (a.date || "").localeCompare(b.date || "");
+    }
+    return asc ? cmp : -cmp;
+  });
+
+  var useServerRanks = field === "pass_rate" && !asc;
+
+  // Update sort indicator on column headers
+  if (leaderboardTable) {
+    leaderboardTable.querySelectorAll(".lb-th-sortable").forEach(function(th) {
+      var col = th.dataset.lbSort;
+      th.classList.remove("lb-sort-active", "lb-sort-asc", "lb-sort-desc");
+      if (col === field) {
+        th.classList.add("lb-sort-active", asc ? "lb-sort-asc" : "lb-sort-desc");
+      }
+    });
+  }
+
+  leaderboardBody.innerHTML = "";
+  sorted.forEach(function(entry, idx) {
+    var rank = useServerRanks ? entry.rank : idx + 1;
+    var tr = document.createElement("tr");
+    tr.dataset.runId = entry.run_id;
+    tr.onclick = function() {
+      state.leaderboardVisible = false;
+      if (leaderboardToggle) leaderboardToggle.classList.remove("active");
+      if (leaderboardPanel) leaderboardPanel.classList.add("hidden");
+      selectRun(entry.run_id);
+    };
+
+    // Rank cell
+    var tdRank = document.createElement("td");
+    tdRank.style.textAlign = "center";
+    var rankBadge = document.createElement("span");
+    rankBadge.className = "lb-rank-badge";
+    if (rank === 1) rankBadge.classList.add("lb-rank-1");
+    else if (rank === 2) rankBadge.classList.add("lb-rank-2");
+    else if (rank === 3) rankBadge.classList.add("lb-rank-3");
+    else rankBadge.classList.add("lb-rank-default");
+    rankBadge.textContent = String(rank);
+    tdRank.appendChild(rankBadge);
+    tr.appendChild(tdRank);
+
+    // Agent cell
+    var tdAgent = document.createElement("td");
+    var agentWrap = document.createElement("div");
+    agentWrap.className = "lb-agent-cell";
+    var agentName = document.createElement("span");
+    agentName.textContent = entry.agent || "Unknown";
+    agentWrap.appendChild(agentName);
+    if (entry.agent_type && entry.agent_type !== "default") {
+      var typeBadge = document.createElement("span");
+      typeBadge.className = "lb-agent-type-badge";
+      typeBadge.textContent = entry.agent_type;
+      agentWrap.appendChild(typeBadge);
+    }
+    if (entry.is_personal_best) {
+      var star = document.createElement("span");
+      star.className = "lb-personal-best";
+      star.textContent = "\u2605";
+      star.title = "Personal best";
+      agentWrap.appendChild(star);
+    }
+    tdAgent.appendChild(agentWrap);
+    tr.appendChild(tdAgent);
+
+    // Model cell
+    var tdModel = document.createElement("td");
+    tdModel.className = "lb-model-cell";
+    tdModel.textContent = entry.model || "unknown";
+    tr.appendChild(tdModel);
+
+    // Pass rate cell with bar + trend
+    var tdRate = document.createElement("td");
+    var rateWrap = document.createElement("div");
+    rateWrap.className = "lb-pass-rate";
+
+    var rateBar = document.createElement("div");
+    rateBar.className = "lb-pass-rate-bar";
+    var rateFill = document.createElement("div");
+    rateFill.className = "lb-pass-rate-fill";
+    var pct = Math.round((entry.pass_rate || 0) * 100);
+    rateFill.style.width = pct + "%";
+    if (pct >= 60) rateFill.classList.add("lb-pass-rate-high");
+    else if (pct >= 30) rateFill.classList.add("lb-pass-rate-mid");
+    else rateFill.classList.add("lb-pass-rate-low");
+    rateBar.appendChild(rateFill);
+
+    var rateText = document.createElement("span");
+    rateText.className = "lb-pass-rate-text";
+    rateText.textContent = (entry.pass_rate * 100).toFixed(1) + "%";
+
+    rateWrap.appendChild(rateBar);
+    rateWrap.appendChild(rateText);
+
+    // Trend indicator
+    if (entry.trend_direction && entry.trend_direction !== "none") {
+      var trend = document.createElement("span");
+      trend.className = "lb-trend";
+      if (entry.trend_direction === "up") {
+        trend.classList.add("lb-trend-up");
+        trend.textContent = "\u25B2 +" + (entry.trend_delta * 100).toFixed(1) + "pp";
+      } else if (entry.trend_direction === "down") {
+        trend.classList.add("lb-trend-down");
+        trend.textContent = "\u25BC " + (entry.trend_delta * 100).toFixed(1) + "pp";
+      } else {
+        trend.classList.add("lb-trend-flat");
+        trend.textContent = "\u25C6 0.0pp";
+      }
+      rateWrap.appendChild(trend);
+    }
+
+    tdRate.appendChild(rateWrap);
+    tr.appendChild(tdRate);
+
+    // Resolved cell
+    var tdResolved = document.createElement("td");
+    tdResolved.className = "lb-resolved-cell";
+    tdResolved.textContent = entry.resolved + " / " + entry.total;
+    tr.appendChild(tdResolved);
+
+    // Cost/Solve cell
+    var tdCost = document.createElement("td");
+    tdCost.className = "lb-cost-cell";
+    if (entry.cost_per_resolved != null) {
+      tdCost.textContent = "$" + entry.cost_per_resolved.toFixed(2);
+    } else {
+      tdCost.textContent = "-";
+      tdCost.style.color = "var(--text-tertiary)";
+    }
+    tr.appendChild(tdCost);
+
+    // Sparkline Trend cell
+    var tdSparkline = document.createElement("td");
+    tdSparkline.className = "lb-sparkline-cell";
+    var sparkHtml = renderCostSparkline(entry.cost_efficiency_history);
+    if (sparkHtml) {
+      tdSparkline.innerHTML = sparkHtml;
+    } else {
+      tdSparkline.textContent = "-";
+      tdSparkline.style.color = "var(--text-tertiary)";
+    }
+    tr.appendChild(tdSparkline);
+
+    // Date cell
+    var tdDate = document.createElement("td");
+    tdDate.className = "lb-date-cell";
+    tdDate.textContent = entry.date || "n/a";
+    tr.appendChild(tdDate);
+
+    leaderboardBody.appendChild(tr);
+  });
+}
+
+// Leaderboard toggle button
+if (leaderboardToggle) {
+  leaderboardToggle.onclick = toggleLeaderboard;
+}
+
+// Suite filter change
+if (lbSuiteFilter) {
+  lbSuiteFilter.addEventListener("change", function() {
+    if (state.leaderboardVisible) fetchLeaderboard();
+  });
+}
+
+// Column header sorting
+if (leaderboardTable) {
+  leaderboardTable.addEventListener("click", function(e) {
+    var th = e.target.closest(".lb-th-sortable");
+    if (!th) return;
+    var field = th.dataset.lbSort;
+    if (state.leaderboardSortField === field) {
+      state.leaderboardSortDir = state.leaderboardSortDir === "desc" ? "asc" : "desc";
+    } else {
+      state.leaderboardSortField = field;
+      // Default sort direction per field
+      state.leaderboardSortDir = (field === "pass_rate" || field === "resolved") ? "desc" : "asc";
+    }
+    if (state.leaderboardData) {
+      renderLeaderboard(state.leaderboardData.entries || []);
+    }
   });
 }
 

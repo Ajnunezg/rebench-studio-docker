@@ -28,6 +28,9 @@
           <button class="mac-icon-btn" id="refreshRuns" title="Refresh">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.92-10.28l3.08 2.71"/></svg>
           </button>
+          <button class="mac-icon-btn" id="leaderboardToggle" title="Leaderboard">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+          </button>
           <button class="mac-icon-btn" id="openLaunchModalBtn" title="New Run">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           </button>
@@ -127,6 +130,38 @@
             </div>
           </div>
 
+        </div>
+
+        <!-- Leaderboard Panel (hidden by default, overlays content area) -->
+        <div id="leaderboardPanel" class="leaderboard-panel glass-panel hidden">
+          <div class="panel-header">
+            <span class="panel-title">Leaderboard</span>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select class="mac-input" id="lbSuiteFilter" style="font-size:11px; padding:2px 6px;">
+                <option value="">All Suites</option>
+              </select>
+            </div>
+          </div>
+          <div class="leaderboard-table-wrap">
+            <table class="leaderboard-table" id="leaderboardTable">
+              <thead>
+                <tr>
+                  <th class="lb-th-rank">Rank</th>
+                  <th class="lb-th-sortable" data-lb-sort="agent">Agent</th>
+                  <th class="lb-th-sortable" data-lb-sort="model">Model</th>
+                  <th class="lb-th-sortable" data-lb-sort="pass_rate">Pass Rate</th>
+                  <th class="lb-th-sortable" data-lb-sort="resolved">Resolved</th>
+                  <th class="lb-th-sortable" data-lb-sort="cost_per_resolved">Cost/Solve</th>
+                  <th>Trend</th>
+                  <th class="lb-th-sortable" data-lb-sort="date">Date</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboardBody"></tbody>
+            </table>
+          </div>
+          <div class="leaderboard-empty hidden" id="leaderboardEmpty">
+            <p>No leaderboard data yet. Complete some runs with task results to populate the leaderboard.</p>
+          </div>
         </div>
       </div>
     </main>
