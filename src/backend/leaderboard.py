@@ -58,6 +58,15 @@ def _extract_entry(run: dict[str, Any]) -> dict[str, Any] | None:
 
     model = str(run.get("model", "unknown"))
     suite = str(run.get("resolved_rebench_dataset", "")).strip() or "swe-rebench"
+    benchmark_key = str(run.get("benchmark_key", "swe_rebench"))
+    # Map benchmark_key to category
+    _KEY_TO_CATEGORY = {
+        "swe_verified": "coding", "swe_pro": "coding", "swe_rebench": "coding",
+        "humaneval": "coding", "tool_comp": "tool_use",
+        "mmlu_pro": "knowledge", "gsm8k": "math", "math_500": "math",
+        "ifeval": "agentic", "terminal_bench": "agentic",
+    }
+    category = _KEY_TO_CATEGORY.get(benchmark_key, "coding")
     run_id = str(run.get("run_id", ""))
     updated_at = str(run.get("updated_at", ""))
 
@@ -69,6 +78,8 @@ def _extract_entry(run: dict[str, Any]) -> dict[str, Any] | None:
         "agent_type": agent_type,
         "model": model,
         "suite": suite,
+        "benchmark_key": benchmark_key,
+        "category": category,
         "pass_rate": round(pass_rate, 4),
         "resolved": resolved,
         "total": total,
@@ -251,6 +262,7 @@ def build_leaderboard(
     *,
     results_root: Path | None = None,
     suite: str = "",
+    category: str = "",
     model: str = "",
     limit: int = 0,
 ) -> dict[str, Any]:
@@ -260,6 +272,7 @@ def build_leaderboard(
         runs: List of run payloads (from _cached_enumerate_runs or similar).
         results_root: Path to results directory (needed for cost efficiency).
         suite: Optional filter by suite name.
+        category: Optional filter by category.
         model: Optional filter by model name.
         limit: Max entries to return (0 = all).
 
@@ -277,6 +290,8 @@ def build_leaderboard(
 
         # Apply filters
         if suite and entry["suite"].lower() != suite.lower():
+            continue
+        if category and entry.get("category", "") != category:
             continue
         if model and model.lower() not in entry["model"].lower():
             continue
@@ -317,6 +332,7 @@ def get_leaderboard(
     results_root: Path,
     *,
     suite: str = "",
+    category: str = "",
     model: str = "",
     limit: int = 0,
 ) -> dict[str, Any]:
@@ -326,6 +342,7 @@ def get_leaderboard(
         runs_fn: Callable that returns list of run payloads (e.g. _cached_enumerate_runs).
         results_root: Path to results directory.
         suite: Optional suite filter.
+        category: Optional category filter.
         model: Optional model filter.
         limit: Max entries.
 
@@ -350,4 +367,4 @@ def get_leaderboard(
     else:
         runs = cached_runs
 
-    return build_leaderboard(runs, results_root=results_root, suite=suite, model=model, limit=limit)
+    return build_leaderboard(runs, results_root=results_root, suite=suite, category=category, model=model, limit=limit)

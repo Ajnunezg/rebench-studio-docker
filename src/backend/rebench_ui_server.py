@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import time
 import urllib.parse
@@ -169,10 +170,20 @@ def _load_run_payload(results_root: Path, run_root: Path) -> dict[str, Any]:
     }
 
 
+def _compute_pass_rate(raw_rows: list[dict[str, Any]]) -> float | None:
+    """Compute pass rate from already-loaded raw result rows."""
+    if not raw_rows:
+        return None
+    resolved = sum(1 for r in raw_rows if isinstance(r, dict) and r.get("resolved") is True)
+    return round(resolved / len(raw_rows), 4)
+
+
 def _enumerate_runs(results_root: Path) -> list[dict[str, Any]]:
     if not results_root.exists():
         return []
     items: list[dict[str, Any]] = []
+    # Collect pass rates grouped by model for sparkline history
+    model_history: dict[str, list[tuple[float, float]]] = {}
     for candidate in results_root.iterdir():
         if not candidate.is_dir():
             continue
@@ -185,8 +196,29 @@ def _enumerate_runs(results_root: Path) -> list[dict[str, Any]]:
             payload = _load_run_payload(results_root, candidate)
         except OSError:
             continue
+        # Compute pass_rate for this run
+        total = payload.get("raw_total_rows", 0)
+        failed = payload.get("raw_failed_rows", 0)
+        if total > 0:
+            pass_rate = round((total - failed) / total, 4)
+            payload["pass_rate"] = pass_rate
+            model_key = payload.get("model", "unknown")
+            try:
+                mtime = Path(payload["run_root"]).stat().st_mtime
+            except OSError:
+                mtime = 0.0
+            if model_key not in model_history:
+                model_history[model_key] = []
+            model_history[model_key].append((mtime, pass_rate))
         items.append(payload)
     items.sort(key=lambda item: Path(item["run_root"]).stat().st_mtime, reverse=True)
+    # Sort histories by time and attach sparkline data
+    for key in model_history:
+        model_history[key].sort(key=lambda x: x[0])
+    for item in items:
+        model_key = item.get("model", "unknown")
+        history = model_history.get(model_key, [])
+        item["pass_rate_history"] = [pr for _, pr in history[-10:]]
     return items
 
 
@@ -274,7 +306,12 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
             return self._file("index.html", "text/html; charset=utf-8")
         if path.startswith("/assets/"):
             relative = path.removeprefix("/assets/")
-            content_type = "text/css; charset=utf-8" if path.endswith(".css") else "text/javascript; charset=utf-8"
+            if path.endswith(".css"):
+                content_type = "text/css; charset=utf-8"
+            elif path.endswith(".svg"):
+                content_type = "image/svg+xml"
+            else:
+                content_type = "text/javascript; charset=utf-8"
             return self._file(relative, content_type)
         if path == "/health":
             return self._json({"status": "ok"})
@@ -327,6 +364,26 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
             last_n = int(query.get("last", ["20"])[0])
             replay = build_council_replay(self.results_root, last_n=min(last_n, 50))
             return self._json(replay)
+        if path == "/api/leaderboard":
+            from leaderboard import get_leaderboard
+            suite_filter = (query.get("suite", [""])[0]).strip()
+            category_filter = (query.get("category", [""])[0]).strip()
+            lb = get_leaderboard(
+                _enumerate_runs,
+                self.results_root,
+                suite=suite_filter,
+                category=category_filter,
+            )
+            lb["status"] = "ok"
+            return self._json(lb)
+        if path == "/api/benchmarks":
+            from benchmark_registry import list_benchmarks
+            benchmarks = list_benchmarks()
+            return self._json({"status": "ok", "benchmarks": benchmarks})
+        if path == "/api/datasets":
+            from dataset_manager import list_datasets
+            datasets = list_datasets(self.results_root)
+            return self._json({"status": "ok", "datasets": datasets})
         return self.send_error(404)
 
     def do_POST(self) -> None:
@@ -347,7 +404,8 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
             run_id = payload.get("run_id")
             model = payload.get("model", "o3-mini")
             workers = str(payload.get("workers", "8"))
-            
+            benchmark_key = payload.get("benchmark_key", "swe_rebench")
+
             if not run_id:
                 return self._json({"status": "missing_run_id"}, 400)
                 
@@ -386,6 +444,32 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._json({"status": "launch_failed", "error": str(e)}, 500)
                 
+        self.send_error(404)
+
+    def do_DELETE(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path.rstrip("/")
+
+        # DELETE /api/run/{run_id}
+        if path.startswith("/api/run/"):
+            run_id = urllib.parse.unquote(path.removeprefix("/api/run/"))
+            if not run_id or ".." in run_id or "/" in run_id:
+                return self._json({"status": "invalid_run_id"}, 400)
+            try:
+                run_root = _safe_run_root(self.results_root, run_id)
+            except ValueError:
+                return self._json({"status": "invalid_run_id"}, 400)
+            if not run_root.exists():
+                return self._json({"status": "not_found"}, 404)
+            # Move to trash directory
+            trash_root = self.results_root / ".trash"
+            trash_root.mkdir(parents=True, exist_ok=True)
+            trash_dest = trash_root / run_id
+            if trash_dest.exists():
+                shutil.rmtree(trash_dest)
+            shutil.move(str(run_root), str(trash_dest))
+            return self._json({"status": "ok", "run_id": run_id})
+
         self.send_error(404)
 
 
