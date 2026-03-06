@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from deploy_status import check_deploy_status, print_deploy_status
+
 
 DEFAULT_RESULTS_ROOT = Path("results").resolve()
 
@@ -274,6 +276,11 @@ class RebenchDashboardHandler(BaseHTTPRequestHandler):
             relative = path.removeprefix("/assets/")
             content_type = "text/css; charset=utf-8" if path.endswith(".css") else "text/javascript; charset=utf-8"
             return self._file(relative, content_type)
+        if path == "/health":
+            return self._json({"status": "ok"})
+        if path == "/api/deploy-status":
+            status = check_deploy_status(self.results_root)
+            return self._json(status)
         if path == "/api/runs":
             items = _enumerate_runs(self.results_root)
             return self._json({"status": "ok", "runs": items})
@@ -410,6 +417,11 @@ def main() -> int:
         except Exception:
             pass
     print(f"Serving REbench Council Dashboard at {url}")
+
+    # Run and display deploy readiness checks
+    deploy_status = check_deploy_status(results_root)
+    print_deploy_status(deploy_status)
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:

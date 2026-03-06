@@ -1,0 +1,55 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build and start container
+        run: docker compose up -d --build
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Wait for healthy
+        run: ./scripts/ci-health-check.sh
+
+      - name: Test API endpoints
+        run: |
+          echo "Testing /health endpoint..."
+          curl -fsS http://localhost:8765/health
+
+          echo "Testing /api/runs endpoint..."
+          response=$(curl -fsS http://localhost:8765/api/runs)
+          echo "$response" | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          assert data['status'] == 'ok', f'Unexpected status: {data[\"status\"]}'
+          print('API /api/runs returned status: ok')
+          print(f'Number of runs: {len(data.get(\"runs\", []))}')
+          "
+
+          echo "Testing static file serving..."
+          curl -fsS http://localhost:8765/ -o /dev/null
+          echo "All API endpoint tests passed."
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down --volumes --remove-orphans

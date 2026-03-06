@@ -1,0 +1,146 @@
+name: Rebench Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model to benchmark (e.g., o3-mini, claude-sonnet-4-20250514)"
+        required: true
+        default: "o3-mini"
+        type: string
+      suite:
+        description: "Benchmark suite to run"
+        required: false
+        default: "default"
+        type: string
+      workers:
+        description: "Number of parallel workers"
+        required: false
+        default: "8"
+        type: string
+      min_pass_rate:
+        description: "Minimum pass rate threshold (0-100)"
+        required: false
+        default: "0"
+        type: string
+      timeout:
+        description: "Timeout in seconds for the benchmark run"
+        required: false
+        default: "3600"
+        type: string
+
+  schedule:
+    # Run nightly at 02:00 UTC on weekdays
+    - cron: "0 2 * * 1-5"
+
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    # Only run on PR if the 'run-benchmark' label is applied
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-benchmark'))
+    timeout-minutes: 120
+
+    env:
+      MODEL: ${{ inputs.model || 'o3-mini' }}
+      SUITE: ${{ inputs.suite || 'default' }}
+      WORKERS: ${{ inputs.workers || '8' }}
+      MIN_PASS_RATE: ${{ inputs.min_pass_rate || '0' }}
+      TIMEOUT: ${{ inputs.timeout || '3600' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build and start container
+        run: docker compose up -d --build
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Wait for healthy
+        run: ./scripts/ci-health-check.sh
+
+      - name: Run benchmark
+        id: benchmark
+        run: |
+          ./scripts/run-benchmark-ci.sh \
+            --model "$MODEL" \
+            --suite "$SUITE" \
+            --workers "$WORKERS" \
+            --timeout "$TIMEOUT" \
+            --min-pass-rate "$MIN_PASS_RATE" \
+            --output-dir ./benchmark-results
+        env:
+          REBENCH_API_URL: http://localhost:8765
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: benchmark-results-${{ env.MODEL }}-${{ github.run_number }}
+          path: ./benchmark-results/
+          retention-days: 90
+
+      - name: Post PR comment with results
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const fs = require('fs');
+            const summaryPath = './benchmark-results/summary.md';
+
+            let body = '## Rebench Benchmark Results\n\n';
+            if (fs.existsSync(summaryPath)) {
+              body += fs.readFileSync(summaryPath, 'utf8');
+            } else {
+              body += '> No summary file found. The benchmark may have failed to complete.\n';
+              body += `> Check the [workflow run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}) for details.\n`;
+            }
+
+            body += `\n\n---\n`;
+            body += `*Model: \`${process.env.MODEL}\` | Suite: \`${process.env.SUITE}\` | Workers: \`${process.env.WORKERS}\`*\n`;
+            body += `*Run: [#${context.runNumber}](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})*`;
+
+            // Find and update existing comment or create new one
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const marker = '## Rebench Benchmark Results';
+            const existing = comments.find(c => c.body.startsWith(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: body,
+              });
+            }
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker compose logs --tail=200
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down --volumes --remove-orphans
